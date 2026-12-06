@@ -16,24 +16,27 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Syazani Kasir - Offline Pro</title>
-    <!-- Tailwind CSS (dibundel lokal, sudah di-compile, tidak butuh internet) -->
-    <link rel="stylesheet" href="vendor/tailwind.min.css">
-    <!-- html2canvas (lokal) -->
-    <script src="vendor/html2canvas.min.js"></script>
-    <!-- HTML5 Barcode & QR Scanner Library (lokal) -->
-    <script src="vendor/html5-qrcode.min.js"></script>
-    <!-- SheetJS (Library Excel Export) (lokal) -->
-    <script src="vendor/xlsx.full.min.js"></script>
-    <!-- localForage (penyimpanan data lokal berkapasitas besar, pengganti localStorage) (lokal) -->
-    <script src="vendor/localforage.min.js"></script>
-    <script>
-      window.addEventListener('error', function(e) {
-        alert('❌ GLOBAL ERROR TERTANGKAP:\n\n' + e.message + '\n\nFile: ' + e.filename + '\nBaris: ' + e.lineno);
-      });
-      window.addEventListener('unhandledrejection', function(e) {
-        alert('❌ PROMISE ERROR TERTANGKAP:\n\n' + (e.reason && e.reason.message ? e.reason.message : e.reason));
-      });
-    </script>
+    <!-- Tailwind CSS -->
+    <link rel="stylesheet" href="lib/tailwind.css">
+    <!-- Tambahan v1.16: kelas yang dipakai fitur harga modal/grosir/ecer, supaya tampil benar
+         walaupun lib/tailwind.css (hasil build lama) belum memuatnya -->
+    <style id="css-tambahan-harga">
+        .ml-1 { margin-left: 0.25rem; }
+        .text-sky-300 { color: rgb(125 211 252); }
+        .bg-sky-500\/20 { background-color: rgb(14 165 233 / 0.2); }
+        .bg-amber-500\/10 { background-color: rgb(245 158 11 / 0.1); }
+        .border-sky-500\/40 { border-color: rgb(14 165 233 / 0.4); }
+        .border-sky-700\/50 { border-color: rgb(3 105 161 / 0.5); }
+        @media (min-width: 768px) { .md\:col-span-6 { grid-column: span 6 / span 6; } }
+    </style>
+    <!-- html2canvas -->
+    <script src="lib/html2canvas.min.js"></script>
+    <!-- HTML5 Barcode & QR Scanner Library -->
+    <script src="lib/html5-qrcode.min.js"></script>
+    <!-- SheetJS (Library Excel Export) -->
+    <script src="lib/xlsx.full.min.js"></script>
+    <!-- localForage (penyimpanan data lokal berkapasitas besar, pengganti localStorage) -->
+    <script src="lib/localforage.min.js"></script>
     <style>
         @media print {
             body * { visibility: hidden; }
@@ -51,7 +54,38 @@
             border-radius: 0.5rem;
             object-fit: cover;
         }
+        /* Hilangkan tombol naik/turun bawaan browser di kolom angka (Harga, Stok, dll)
+           supaya kolom tidak sempit & angka bisa diketik langsung dengan leluasa. */
+        input[type=number] {
+            -moz-appearance: textfield !important;
+            appearance: textfield !important;
+        }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none !important;
+            appearance: none !important;
+            margin: 0 !important;
+        }
     </style>
+<script>
+    // Perbaikan bug input "beku" setelah popup (Electron/Windows):
+    // bungkus alert/confirm/prompt agar fokus jendela dipulihkan sesudah dialog ditutup.
+    (function () {
+        const pulihkanFokus = () => {
+            if (window.electronAPI && typeof window.electronAPI.refocus === 'function') {
+                setTimeout(() => window.electronAPI.refocus(), 0);
+            }
+        };
+        ['alert', 'confirm', 'prompt'].forEach(function (nama) {
+            const asli = window[nama].bind(window);
+            window[nama] = function () {
+                const hasil = asli.apply(null, arguments);
+                pulihkanFokus();
+                return hasil;
+            };
+        });
+    })();
+    </script>
 </head>
 <body class="bg-slate-900 text-slate-100 flex flex-col md:flex-row h-screen overflow-hidden pb-16 md:pb-0">
 
@@ -62,7 +96,7 @@
                 <h1 class="text-lg font-bold text-emerald-400 flex items-center gap-2">
                     🛒 Syazani Kasir
                 </h1>
-                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.7</span>
+                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.16</span>
             </div>
 
             <nav class="p-3 space-y-1">
@@ -163,9 +197,11 @@
                         </div>
 
                         <form id="form-manual" onsubmit="tambahItemManual(event)" class="grid grid-cols-12 gap-2 text-xs">
-                            <input id="input-nama" type="text" placeholder="Nama barang" required class="col-span-12 sm:col-span-5 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
-                            <input id="input-harga" type="number" placeholder="Harga/Unit" required class="col-span-8 sm:col-span-4 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
-                            <button type="submit" class="col-span-4 sm:col-span-3 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold rounded-lg border border-slate-600">
+                            <input id="input-nama" type="text" placeholder="Nama barang" required class="col-span-12 sm:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <input id="input-modal" type="number" min="0" step="any" placeholder="Modal" title="Modal per unit (opsional) - supaya keuntungan barang ini ikut terhitung di laporan" class="col-span-6 sm:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <input id="input-harga" type="number" placeholder="Harga/Unit" required class="col-span-6 sm:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <input id="input-qty" type="number" value="1" min="0" step="any" placeholder="Jumlah" title="Jumlah (boleh desimal, misal 0.5 kg)" class="col-span-12 sm:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <button type="submit" class="col-span-12 sm:col-span-2 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold rounded-lg border border-slate-600">
                                 + Tambah
                             </button>
                         </form>
@@ -175,6 +211,11 @@
                         <div class="flex justify-between items-center mb-3">
                             <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider">🔍 Cari &amp; Tambah Produk</h3>
                             <span class="text-[10px] text-slate-500">Cari nama atau tap foto</span>
+                        </div>
+                        <div class="flex items-center gap-2 mb-2 bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2">
+                            <label for="qty-tambah" class="text-[11px] text-slate-300 font-semibold whitespace-nowrap">🔢 Jumlah yang ditambahkan:</label>
+                            <input type="number" id="qty-tambah" value="1" min="1" step="any" class="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <span class="text-[10px] text-slate-500">Isi dulu, lalu tap produk / scan barcode. Otomatis kembali ke 1.</span>
                         </div>
                         <input type="text" id="cari-produk-tanpa-barcode" oninput="renderProdukCepat()" placeholder="🔍 Cari produk apa saja (punya barcode atau tidak)..." class="w-full mb-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
                         <p class="text-[10px] text-slate-500 mb-2">💡 Kalau kamera bermasalah, cari produk lewat nama di sini tetap bisa menambahkannya ke keranjang.</p>
@@ -317,11 +358,6 @@
                                 <button onclick="filterStatus('belum')" id="filter-status-belum" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700">⏳ Belum Lunas</button>
                             </div>
 
-                            <div class="flex gap-1 bg-slate-900 p-1 rounded-lg border border-slate-700">
-                                <button onclick="setModeLaporan('tabel')" id="mode-tabel" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white shadow">📋 Tabel</button>
-                                <button onclick="setModeLaporan('grafik')" id="mode-grafik" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700">📈 Grafik</button>
-                            </div>
-
                             <button onclick="eksporKeExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow-md flex items-center gap-1.5 transition">
                                 📊 Ekspor Excel
                             </button>
@@ -345,68 +381,54 @@
                         <p class="text-[10px] text-slate-500 mt-2">💡 Untuk pesanan lewat WA yang belum dibayar (diambil &amp; dibayar nanti), pilih status <span class="text-rose-300 font-semibold">Belum Lunas</span> — nanti tandai Lunas setelah pembeli membayar.</p>
                     </div>
 
-                    <div id="laporan-tabel-view" class="space-y-4">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                                <p class="text-xs text-slate-400">Total Pemasukan Lunas (<span id="periode-label">SEMUA</span>)</p>
-                                <p id="total-pemasukan" class="text-2xl font-bold text-emerald-400 mt-1">Rp 0</p>
-                            </div>
-                            <div class="bg-slate-900 p-4 rounded-xl border border-rose-700/50">
-                                <p class="text-xs text-slate-400">Belum Dibayar (Piutang)</p>
-                                <p id="total-belum-lunas" class="text-2xl font-bold text-rose-400 mt-1">Rp 0</p>
-                                <p id="total-belum-lunas-count" class="text-[10px] text-slate-500 mt-0.5">0 Pesanan</p>
-                            </div>
-                            <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                                <p class="text-xs text-slate-400">Total Transaksi (Tampil)</p>
-                                <p id="total-transaksi-count" class="text-2xl font-bold text-amber-400 mt-1">0 Transaksi</p>
-                            </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
+                            <p class="text-xs text-slate-400">Total Pemasukan Lunas (<span id="periode-label">SEMUA</span>)</p>
+                            <p id="total-pemasukan" class="text-2xl font-bold text-emerald-400 mt-1">Rp 0</p>
                         </div>
-
-                        <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">📜 RIWAYAT TRANSAKSI TER-REKAP</h4>
-                        <div class="overflow-x-auto rounded-lg border border-slate-700">
-                            <table class="w-full text-left text-xs text-slate-300 border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-900 text-slate-400 border-b border-slate-700">
-                                        <th class="p-3">ID / No. Struk</th>
-                                        <th class="p-3">Tanggal & Waktu</th>
-                                        <th class="p-3">Item Belanja</th>
-                                        <th class="p-3 text-right">Total Transaksi</th>
-                                        <th class="p-3 text-center">Status</th>
-                                        <th class="p-3 text-center w-52">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="riwayat-transaksi-body" class="divide-y divide-slate-700/50"></tbody>
-                            </table>
+                        <div class="bg-slate-900 p-4 rounded-xl border border-rose-700/50">
+                            <p class="text-xs text-slate-400">Belum Dibayar (Piutang)</p>
+                            <p id="total-belum-lunas" class="text-2xl font-bold text-rose-400 mt-1">Rp 0</p>
+                            <p id="total-belum-lunas-count" class="text-[10px] text-slate-500 mt-0.5">0 Pesanan</p>
+                        </div>
+                        <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
+                            <p class="text-xs text-slate-400">Total Transaksi (Tampil)</p>
+                            <p id="total-transaksi-count" class="text-2xl font-bold text-amber-400 mt-1">0 Transaksi</p>
                         </div>
                     </div>
 
-                    <div id="laporan-grafik-view" class="hidden space-y-4">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                                <p class="text-xs text-slate-400">Total Omzet Lunas (<span id="grafik-periode-label">SEMUA</span>)</p>
-                                <p id="grafik-total-omzet" class="text-2xl font-bold text-emerald-400 mt-1">Rp 0</p>
-                            </div>
-                            <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                                <p class="text-xs text-slate-400">Rata-rata / Transaksi</p>
-                                <p id="grafik-rata-rata" class="text-2xl font-bold text-amber-400 mt-1">Rp 0</p>
-                            </div>
-                            <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                                <p class="text-xs text-slate-400">Jumlah Transaksi Lunas</p>
-                                <p id="grafik-jumlah-transaksi" class="text-2xl font-bold text-slate-200 mt-1">0 Transaksi</p>
-                            </div>
-                        </div>
-
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
                         <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                            <h4 class="text-xs font-bold text-slate-200 uppercase tracking-wider mb-1">📈 Tren Penjualan Harian</h4>
-                            <p class="text-[10px] text-slate-500 mb-2">Omzet transaksi lunas per hari, sesuai filter periode/status di atas.</p>
-                            <canvas id="chart-tren" class="w-full block"></canvas>
+                            <p class="text-xs text-slate-400">Modal Barang Terjual (Lunas)</p>
+                            <p id="total-modal" class="text-2xl font-bold text-amber-300 mt-1">Rp 0</p>
                         </div>
-
+                        <div class="bg-slate-900 p-4 rounded-xl border border-sky-700/50">
+                            <p class="text-xs text-slate-400">Keuntungan Bersih</p>
+                            <p id="total-untung" class="text-2xl font-bold text-sky-300 mt-1">Rp 0</p>
+                        </div>
                         <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                            <h4 class="text-xs font-bold text-slate-200 uppercase tracking-wider mb-1">🏆 Produk Terlaris (berdasarkan omzet)</h4>
-                            <p class="text-[10px] text-slate-500 mb-2">6 produk dengan kontribusi omzet tertinggi pada periode terpilih.</p>
-                            <canvas id="chart-top-produk" class="w-full block"></canvas>
+                            <p class="text-xs text-slate-400">Margin Keuntungan</p>
+                            <p id="total-margin" class="text-2xl font-bold text-slate-200 mt-1">0%</p>
                         </div>
+                    </div>
+                    <p id="info-data-modal" class="text-[10px] text-slate-500 mb-6"></p>
+
+                    <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">📜 RIWAYAT TRANSAKSI TER-REKAP</h4>
+                    <div class="overflow-x-auto rounded-lg border border-slate-700">
+                        <table class="w-full text-left text-xs text-slate-300 border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900 text-slate-400 border-b border-slate-700">
+                                    <th class="p-3">ID / No. Struk</th>
+                                    <th class="p-3">Tanggal & Waktu</th>
+                                    <th class="p-3">Item Belanja</th>
+                                    <th class="p-3 text-right">Total Transaksi</th>
+                                    <th class="p-3 text-right">Untung</th>
+                                    <th class="p-3 text-center">Status</th>
+                                    <th class="p-3 text-center w-52">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="riwayat-transaksi-body" class="divide-y divide-slate-700/50"></tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -419,22 +441,38 @@
                     <div class="mb-4 bg-slate-900 p-3 rounded-lg border border-slate-700/80">
                         <p class="text-[11px] text-slate-400 mb-2 font-medium">📷 Scan Kode Produk dengan Kamera:</p>
                         <div id="reader-db" class="w-full max-w-xs mx-auto min-h-[140px] bg-slate-950 rounded mb-2 flex items-center justify-center text-xs text-slate-500"></div>
-                        <div class="flex gap-2 justify-center">
+                        <div class="flex gap-2 justify-center flex-wrap">
                             <button onclick="mulaiScannerDB()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] px-3 py-1.5 rounded font-semibold transition">
                                 📷 Buka Kamera Scan Barcode
                             </button>
                             <button onclick="stopScannerDB()" class="bg-slate-700 text-slate-300 text-[11px] px-3 py-1.5 rounded transition">
                                 ⏹️ Stop Scanner
                             </button>
+                            <button type="button" onclick="jepretOCRDariScanner()" class="bg-sky-600 hover:bg-sky-500 text-white text-[11px] px-3 py-1.5 rounded font-semibold transition">
+                                🔢 Jepret & Baca Angka
+                            </button>
+                            <label class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] px-3 py-1.5 rounded font-semibold transition cursor-pointer">
+                                🖼️ Upload Foto Angka
+                                <input id="ocr-file-input" type="file" accept="image/*" class="hidden" onchange="prosesFileOCR(event)">
+                            </label>
                         </div>
-                        <p class="text-[10px] text-slate-500 mt-2 text-center">💡 Kamera/webcam PC susah fokus dekat: jarak ±15-20cm, pencahayaan cukup, barcode rata (tidak melengkung). Kalau tetap sulit, kode barcode juga bisa diketik langsung di kolom di bawah.</p>
+                        <p class="text-[10px] text-slate-500 mt-2 text-center">💡 Kamera/webcam PC susah fokus dekat: jarak ±15-20cm, pencahayaan cukup, barcode rata (tidak melengkung). Kalau barcode tetap susah kebaca, buka kamera dulu lalu arahkan ke deretan <b>angka</b> di bawah barcode dan klik "Jepret & Baca Angka" (pakai kamera yang sama, tidak buka kamera baru). Kode juga bisa diketik langsung di kolom di bawah.</p>
+                        <div id="ocr-hasil-wrap" class="hidden bg-slate-950 rounded p-2 text-center mt-2">
+                            <p class="text-[10px] text-slate-500 mb-1">Hasil bacaan OCR (periksa dulu sebelum dipakai):</p>
+                            <p id="ocr-hasil-teks" class="text-sm font-mono text-emerald-400 break-all"></p>
+                            <button type="button" onclick="isiKanBarcodeDariOCR()" class="mt-2 bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] px-3 py-1.5 rounded font-semibold transition">⬇️ Isi ke Kolom Barcode</button>
+                        </div>
+                        <canvas id="ocr-canvas" class="hidden"></canvas>
                     </div>
 
                     <form onsubmit="tambahDatabaseBarang(event)" class="grid grid-cols-12 gap-3 text-xs">
-                        <input id="db-barcode" type="text" placeholder="Kode Barcode / Unik (Auto)" class="col-span-12 md:col-span-4 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
-                        <input id="db-nama" type="text" placeholder="Nama Produk Sembako / UMKM" required class="col-span-12 md:col-span-4 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
-                        <input id="db-harga" type="number" placeholder="Harga (Rp)" required class="col-span-6 md:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
-                        <input id="db-stok" type="number" placeholder="Jumlah Stok" required class="col-span-6 md:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <input id="db-barcode" type="text" placeholder="Kode Barcode / Unik (Auto)" class="col-span-12 md:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <input id="db-nama" type="text" placeholder="Nama Produk Sembako / UMKM" required class="col-span-12 md:col-span-6 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <input id="db-stok" type="number" placeholder="Jumlah Stok" required class="col-span-12 md:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <input id="db-modal" type="number" min="0" step="any" placeholder="Harga Modal (Rp)" required title="Harga beli / modal per satuan" class="col-span-6 md:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <input id="db-harga" type="number" min="0" step="any" placeholder="Harga Ecer (Rp)" required class="col-span-6 md:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <input id="db-grosir" type="number" min="0" step="any" placeholder="Harga Grosir" title="Opsional. Harga per satuan kalau pembelian mencapai jumlah minimal grosir. Kosongkan kalau tidak ada." class="col-span-6 md:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <input id="db-min-grosir" type="number" min="0" step="any" placeholder="Min. Beli Grosir" title="Jumlah minimal pembelian (misal 10) supaya kasir otomatis memakai harga grosir. Wajib diisi kalau harga grosir diisi." class="col-span-6 md:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
 
                         <div class="col-span-12 bg-slate-900/60 p-3 rounded-lg border border-slate-700 flex flex-col md:flex-row items-center justify-between gap-3">
                             <div>
@@ -452,6 +490,7 @@
 
                 <div class="bg-slate-800 p-5 rounded-xl border border-slate-700 shadow-lg overflow-x-auto">
                     <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider mb-3">🗄️ Master Database Barang</h3>
+                    <div id="peringatan-modal-kosong" class="hidden mb-3 bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] rounded-lg px-3 py-2"></div>
                     <input type="text" id="cari-database" oninput="renderDatabaseTable()" placeholder="🔍 Cari nama atau kode barcode..." class="w-full mb-3 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
                     <table class="w-full text-left text-xs text-slate-300 border-collapse">
                         <thead>
@@ -459,7 +498,9 @@
                                 <th class="p-2.5">Kemasan</th>
                                 <th class="p-2.5">Barcode / Kode</th>
                                 <th class="p-2.5">Nama Produk</th>
-                                <th class="p-2.5">Harga</th>
+                                <th class="p-2.5">Modal</th>
+                                <th class="p-2.5">Grosir</th>
+                                <th class="p-2.5">Ecer</th>
                                 <th class="p-2.5">Stok</th>
                                 <th class="p-2.5 text-center">Aksi</th>
                             </tr>
@@ -519,18 +560,21 @@
                 </div>
             </form>
 
-            <div class="pt-3 border-t border-slate-700 space-y-2">
-                <p class="text-[11px] font-semibold text-slate-300">💾 Backup & Pulihkan Database</p>
+            <div class="border-t border-slate-700 pt-4 space-y-2 text-xs">
+                <h4 class="font-bold text-sky-400">💾 Cadangan Data (Backup)</h4>
+                <p class="text-[11px] text-slate-400">Simpan semua produk, stok, dan riwayat transaksi ke satu file. Berguna saat ganti komputer, install ulang Windows, atau sebagai pengaman.</p>
                 <div class="flex gap-2">
-                    <button type="button" onclick="eksporBackupJSON()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-2 rounded-lg border border-slate-600 transition">
-                        ⬇️ Backup
-                    </button>
-                    <button type="button" onclick="pilihFileImport()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-2 rounded-lg border border-slate-600 transition">
-                        ⬆️ Import
-                    </button>
+                    <button type="button" onclick="eksporBackup()" class="flex-1 bg-sky-600 hover:bg-sky-500 text-white font-semibold py-2 rounded-lg transition">⬇️ Ekspor Backup</button>
+                    <label class="flex-1 text-center bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold py-2 rounded-lg transition cursor-pointer">
+                        ⬆️ Impor Backup
+                        <input type="file" accept=".json,application/json" class="hidden" onchange="imporBackup(event)">
+                    </label>
                 </div>
-                <input type="file" id="input-file-import" accept="application/json" class="hidden" onchange="importBackupJSON(event)">
-                <p class="text-[10px] text-slate-500 leading-relaxed">File backup (.json) bisa dipindah & dibuka di HP/PC lain yang memakai aplikasi ini. Data juga otomatis tersimpan setiap ada perubahan, ditambah backup harian di dalam perangkat sebagai jaring pengaman.</p>
+                <p id="info-terakhir-backup" class="text-[10px] text-slate-500"></p>
+                <div id="wrap-auto-backup" class="hidden space-y-1">
+                    <button type="button" onclick="bukaFolderAutoBackup()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-semibold py-1.5 rounded-lg transition">📂 Buka Folder Auto-Backup</button>
+                    <p id="info-auto-backup" class="text-[10px] text-slate-500"></p>
+                </div>
             </div>
         </div>
     </div>
@@ -562,7 +606,7 @@
 
     <!-- MODAL EDIT PRODUK (Nama/Harga/Stok) -->
     <div id="modal-edit-produk" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 max-w-sm w-full space-y-4 shadow-2xl" style="max-height:92vh;overflow-y:auto;">
             <div class="flex justify-between items-center border-b border-slate-700 pb-3">
                 <h3 class="text-sm font-bold text-emerald-400">✏️ Edit Produk</h3>
                 <button onclick="tutupModalEditProduk()" class="text-slate-400 hover:text-slate-200">✕</button>
@@ -578,8 +622,20 @@
                     <input id="edit-produk-nama" type="text" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
-                    <label class="block text-slate-400 mb-1">Harga (Rp):</label>
-                    <input id="edit-produk-harga" type="number" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <label class="block text-slate-400 mb-1">Harga Modal (Rp):</label>
+                    <input id="edit-produk-modal" type="number" min="0" step="any" placeholder="Kosongkan kalau belum diketahui" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Harga Ecer (Rp):</label>
+                    <input id="edit-produk-harga" type="number" min="0" step="any" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Harga Grosir (Rp) <span class="text-slate-500">- opsional:</span></label>
+                    <input id="edit-produk-grosir" type="number" min="0" step="any" placeholder="Kosongkan kalau tidak ada harga grosir" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Min. Beli untuk Harga Grosir <span class="text-slate-500">- wajib kalau grosir diisi:</span></label>
+                    <input id="edit-produk-min-grosir" type="number" min="0" step="any" placeholder="Contoh: 10 (kasir otomatis pakai grosir mulai 10)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
                     <label class="block text-slate-400 mb-1">Stok:</label>
@@ -595,7 +651,6 @@
 
     <!-- LOGIKA JAVASCRIPT -->
     <script>
-      try {
         let html5QrCodeKasir = null;
         let html5QrCodeDB = null;
 
@@ -629,7 +684,6 @@
         let filterAktif = 'semua';
         let filterStatusAktif = 'semua';
         let dataFilteredSaatIni = [];
-        let modeLaporanAktif = 'tabel';
 
         // Daftar pesanan yang sudah dicatat tapi belum dibayar/diambil
         let pesananPending = [];
@@ -638,21 +692,36 @@
         const STORAGE_KEY = 'sembakoKasirData_v1';
         let localStoragePenuh = false;
 
-        if (typeof localforage === 'undefined') {
-            alert('⚠️ Gagal memuat komponen penyimpanan data (localForage).\n\nCoba sambungkan internet sebentar lalu buka ulang aplikasi ini satu kali supaya file pendukung tersimpan sempurna di HP. Setelah itu aplikasi bisa dipakai offline seperti biasa.');
-            throw new Error('localforage gagal dimuat - inisialisasi dihentikan');
-        }
-
         localforage.config({
             name: 'SyazaniKasir',
             storeName: 'kasir_data'
         });
 
+        // Penjaga keamanan data: penyimpanan hanya boleh jalan kalau data lama sudah
+        // berhasil dibaca (atau memang belum pernah ada data). Kalau pemuatan gagal,
+        // aplikasi TIDAK boleh menyimpan data default karena akan menimpa data asli.
+        let dataSiapDisimpan = false;
+        let peringatanBlokirTampil = false;
+
+        function tahanPenyimpanan(pesan) {
+            dataSiapDisimpan = false;
+            peringatanBlokirTampil = true;
+            alert(pesan);
+        }
+
         function simpanData() {
+            if (!dataSiapDisimpan) {
+                if (!peringatanBlokirTampil) {
+                    peringatanBlokirTampil = true;
+                    alert('⚠️ Penyimpanan ditahan demi keamanan data.\n\nData lama belum berhasil dibaca, jadi perubahan baru TIDAK disimpan. Tutup aplikasi sepenuhnya lalu buka lagi, atau pulihkan lewat Pengaturan → Impor Backup.');
+                }
+                return Promise.resolve(false);
+            }
             const state = { profilToko, masterDatabase, keranjang, riwayatTransaksi, pesananPending };
             return localforage.setItem(STORAGE_KEY, state)
                 .then(() => {
                     localStoragePenuh = false;
+                    try { localStorage.setItem('kasirAdaData', '1'); } catch (e) {}
                     return true;
                 })
                 .catch((err) => {
@@ -678,133 +747,134 @@
             }
         }
 
+        const PESAN_GAGAL_MUAT =
+            '⚠️ DATA TIDAK BERHASIL DIBACA\n\n' +
+            'Aplikasi menahan penyimpanan supaya data asli Anda tidak tertimpa data kosong. ' +
+            'Selama peringatan ini, transaksi baru TIDAK tersimpan.\n\n' +
+            'Yang bisa dilakukan:\n' +
+            '1. Tutup aplikasi sepenuhnya. Buka Task Manager, End task semua "Syazani Kasir", lalu buka lagi.\n' +
+            '2. Kalau masih sama, pulihkan lewat Pengaturan → Impor Backup (file harian ada di folder auto-backup, ' +
+            'tombolnya ada di Pengaturan).';
+
         function muatData() {
             return localforage.getItem(STORAGE_KEY)
                 .then((state) => {
                     if (state) {
                         terapkanState(state);
-                        console.log('Data dimuat dari IndexedDB. Jumlah produk:', Array.isArray(state.masterDatabase) ? state.masterDatabase.length : 0);
+                        dataSiapDisimpan = true;
+                        return;
+                    }
+
+                    // Data kosong. Kalau komputer ini PERNAH menyimpan data, kosongnya mencurigakan
+                    // (misalnya database sedang dikunci proses lama), jadi jangan menimpa apa pun.
+                    let pernahAdaData = false;
+                    try { pernahAdaData = localStorage.getItem('kasirAdaData') === '1'; } catch (e) {}
+                    if (pernahAdaData) {
+                        tahanPenyimpanan(PESAN_GAGAL_MUAT);
                         return;
                     }
 
                     try {
                         const raw = localStorage.getItem(STORAGE_KEY);
                         if (!raw) {
-                            console.log('Tidak ada data tersimpan sebelumnya, memakai data default.');
+                            dataSiapDisimpan = true; // pemasangan baru, belum ada data
                             return;
                         }
                         const stateLama = JSON.parse(raw);
                         terapkanState(stateLama);
-                        console.log('Data lama ditemukan di localStorage, dipindahkan ke IndexedDB. Jumlah produk:', Array.isArray(stateLama.masterDatabase) ? stateLama.masterDatabase.length : 0);
+                        dataSiapDisimpan = true;
                         return localforage.setItem(STORAGE_KEY, stateLama).then(() => {
                             localStorage.removeItem(STORAGE_KEY);
                             console.log('Data lama berhasil dipindahkan dari localStorage ke localForage.');
                         });
                     } catch (err) {
                         console.error('Gagal memigrasikan data lama', err);
-                        alert('⚠️ Gagal memigrasikan data lama: ' + err.message);
+                        dataSiapDisimpan = true;
                     }
                 })
                 .catch((err) => {
-                    console.error('Gagal memuat data tersimpan, memakai data default', err);
-                    alert('⚠️ Gagal memuat data tersimpan: ' + err.message + '\n\nAplikasi akan memakai data default.');
+                    console.error('Gagal memuat data tersimpan', err);
+                    tahanPenyimpanan(PESAN_GAGAL_MUAT);
                 });
         }
 
-        // Backup harian otomatis (silent) — menyimpan snapshot database ke IndexedDB
-        // setiap kali tanggal berganti, disimpan terpisah dari data utama sebagai jaring
-        // pengaman jika data utama rusak/hilang. Menyimpan maksimal 7 snapshot terakhir.
-        function backupHarianOtomatis() {
-            const hariIni = new Date().toISOString().slice(0, 10); // format YYYY-MM-DD
-            return localforage.getItem('lastAutoBackupDate').then((tanggalTerakhir) => {
-                if (tanggalTerakhir === hariIni) return; // sudah backup hari ini, tidak perlu ulang
-
-                const snapshot = { profilToko, masterDatabase, riwayatTransaksi, pesananPending, tanggal: hariIni };
-                return localforage.setItem('autoBackup_' + hariIni, snapshot)
-                    .then(() => localforage.setItem('lastAutoBackupDate', hariIni))
-                    .then(() => localforage.keys())
-                    .then((keys) => {
-                        const kunciSnapshot = keys.filter(k => k.startsWith('autoBackup_')).sort();
-                        const kelebihan = kunciSnapshot.length - 7;
-                        if (kelebihan > 0) {
-                            return Promise.all(kunciSnapshot.slice(0, kelebihan).map(k => localforage.removeItem(k)));
-                        }
-                    })
-                    .then(() => console.log('Backup harian otomatis tersimpan untuk tanggal', hariIni))
-                    .catch((err) => console.error('Gagal membuat backup harian otomatis', err));
-            });
+        // ===== HARGA MODAL / GROSIR / ECER =====
+        // Catatan model data: item.harga = HARGA ECER (nama lama dipertahankan supaya fitur lain tidak terganggu).
+        // item.modal = harga modal per satuan (null/kosong = belum diisi). item.hargaGrosir = null kalau tidak ada.
+        function angkaAtauNull(v) {
+            if (v === '' || v === null || v === undefined) return null;
+            const n = parseFloat(v);
+            return (isNaN(n) || n < 0) ? null : n;
         }
 
-        // Backup manual — export seluruh database ke file .json yang bisa dipindah/dibuka
-        // di HP atau PC lain yang memakai aplikasi ini (lewat tombol Import).
-        function eksporBackupJSON() {
-            const state = {
-                _meta: { app: 'SyazaniKasir', versi: 1, dibuat: new Date().toISOString() },
-                profilToko, masterDatabase, riwayatTransaksi, pesananPending
-            };
-            const namaToko = (profilToko.nama || 'Toko').replace(/[^a-zA-Z0-9]+/g, '-');
-            const tanggal = new Date().toISOString().slice(0, 10);
-
-            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.download = `Backup-${namaToko}-${tanggal}.json`;
-            link.href = url;
-            link.click();
-            URL.revokeObjectURL(url);
+        function angkaPositifAtauNull(v) {
+            const n = angkaAtauNull(v);
+            return (n !== null && n > 0) ? n : null;
         }
 
-        function pilihFileImport() {
-            document.getElementById('input-file-import').click();
+        function modalProduk(p) {
+            return (p && typeof p.modal === 'number' && p.modal >= 0) ? p.modal : null;
         }
 
-        // Import — membaca file .json hasil export dan mengganti data yang ada sekarang.
-        function importBackupJSON(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+        function validasiHargaProduk(modal, grosir, ecer, minGrosir) {
+            if (isNaN(ecer) || ecer < 0) {
+                alert('Harga ecer harus diisi dengan benar.');
+                return false;
+            }
+            if (grosir !== null && minGrosir === null) {
+                alert('Harga grosir sudah diisi, jadi "Min. Beli Grosir" juga harus diisi (misal 10).\nKasir memakai harga grosir otomatis mulai jumlah itu.');
+                return false;
+            }
+            if (grosir === null && minGrosir !== null) {
+                alert('"Min. Beli Grosir" diisi tetapi harga grosirnya masih kosong. Isi harga grosir, atau kosongkan kolom minimal beli.');
+                return false;
+            }
+            if (grosir !== null && grosir > ecer) {
+                alert('Harga grosir tidak boleh lebih tinggi dari harga ecer. Mohon periksa lagi.');
+                return false;
+            }
+            if (modal !== null && modal > ecer) {
+                return confirm(`Harga modal (${formatRupiah(modal)}) lebih besar dari harga ecer (${formatRupiah(ecer)}).\nBarang ini akan RUGI kalau dijual ecer.\n\nTetap simpan?`);
+            }
+            if (modal !== null && grosir !== null && modal > grosir) {
+                return confirm(`Harga modal (${formatRupiah(modal)}) lebih besar dari harga grosir (${formatRupiah(grosir)}).\nBarang ini akan RUGI kalau dijual grosir.\n\nTetap simpan?`);
+            }
+            return true;
+        }
 
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                try {
-                    const state = JSON.parse(e.target.result);
-                    if (!state || !Array.isArray(state.masterDatabase)) {
-                        alert('❌ File tidak valid. Pastikan file yang dipilih adalah hasil Backup Database dari aplikasi ini (.json).');
-                        return;
-                    }
+        // Laba satu transaksi. Hanya dihitung kalau SEMUA item punya data modal; kalau ada yang
+        // belum (transaksi lama, input manual tanpa modal) transaksi itu tidak dihitung supaya
+        // keuntungan tidak tampak lebih besar dari kenyataan.
+        function hitungLabaTransaksi(trx) {
+            if (!trx || !Array.isArray(trx.items) || trx.items.length === 0) return { ada: false };
+            let modal = 0;
+            for (const it of trx.items) {
+                if (typeof it.modal !== 'number' || it.modal < 0) return { ada: false };
+                modal += it.modal * it.qty;
+            }
+            return { ada: true, modal: modal, untung: trx.total - modal };
+        }
 
-                    const jumlahProduk = state.masterDatabase.length;
-                    const dibuat = state._meta && state._meta.dibuat ? new Date(state._meta.dibuat).toLocaleString('id-ID') : 'tidak diketahui';
-                    const konfirmasi = confirm(
-                        '⚠️ IMPORT DATA BACKUP\n\n' +
-                        'File ini berisi ' + jumlahProduk + ' produk.\n' +
-                        'Dibuat pada: ' + dibuat + '\n\n' +
-                        'Semua data yang ada di aplikasi SEKARANG akan DIGANTI dengan data dari file ini.\n' +
-                        'Data saat ini akan hilang jika belum di-backup.\n\nLanjutkan import?'
-                    );
-                    if (!konfirmasi) return;
-
-                    terapkanState(state);
-                    updateUI().then(() => {
-                        alert('✅ Data berhasil di-import dan disimpan ke perangkat ini!');
-                    });
-                } catch (err) {
-                    console.error('Gagal import backup', err);
-                    alert('❌ Gagal membaca file backup: ' + err.message);
-                } finally {
-                    event.target.value = '';
-                }
-            };
-            reader.readAsText(file);
+        // Harga otomatis di kasir: kalau jumlah beli sebuah produk mencapai "Min. Beli Grosir"
+        // produk itu, harga barisnya memakai harga grosir; kurang dari itu kembali ke harga ecer.
+        // Barang input manual dan baris pesanan yang dipanggil dari "Belum Lunas" (harga terkunci
+        // sesuai kesepakatan saat pesanan dicatat) tidak diubah.
+        function terapkanHargaOtomatis(item) {
+            if (!item || item.hargaTerkunci) return;
+            const produk = masterDatabase.find(p => p.id === item.id);
+            if (!produk) return;
+            const adaGrosir = Number(produk.hargaGrosir) > 0 && Number(produk.minGrosir) > 0;
+            if (adaGrosir && item.qty >= Number(produk.minGrosir)) {
+                item.harga = produk.hargaGrosir;
+                item.tipeHarga = 'grosir';
+            } else {
+                item.harga = produk.harga;
+                item.tipeHarga = 'ecer';
+            }
         }
 
         function formatRupiah(angka) {
             return "Rp " + angka.toLocaleString('id-ID');
-        }
-
-        function formatRupiahSingkat(angka) {
-            if (angka >= 1000000) return 'Rp' + (angka / 1000000).toFixed(1).replace('.0', '') + 'jt';
-            if (angka >= 1000) return 'Rp' + Math.round(angka / 1000) + 'rb';
-            return 'Rp' + angka;
         }
 
         function formatWaktuLengkap(d) {
@@ -831,21 +901,35 @@
                 strukItemsEl.innerHTML = `<p class="text-[10px] text-slate-400 text-center py-2">- Tidak ada barang -</p>`;
             } else {
                 keranjang.forEach((item, index) => {
+                    terapkanHargaOtomatis(item);
                     const subtotal = item.harga * item.qty;
                     total += subtotal;
+
+                    const produkItem = masterDatabase.find(p => p.id === item.id);
+                    const punyaAturanGrosir = !!produkItem && Number(produkItem.hargaGrosir) > 0 && Number(produkItem.minGrosir) > 0;
+                    let tombolTipe = '';
+                    if (item.tipeHarga === 'grosir') {
+                        tombolTipe = `<span class="ml-1 text-[9px] px-1.5 py-0.5 rounded border bg-sky-500/20 text-sky-300 border-sky-500/40">📦 Harga grosir</span>`;
+                    } else if (punyaAturanGrosir && !item.hargaTerkunci) {
+                        tombolTipe = `<span class="ml-1 text-[9px] text-slate-500">grosir mulai ${produkItem.minGrosir} @ ${formatRupiah(produkItem.hargaGrosir)}</span>`;
+                    }
 
                     listEl.innerHTML += `
                         <div class="flex justify-between items-center bg-slate-900/60 p-2.5 rounded-lg border border-slate-700/50">
                             <div>
                                 <p class="text-xs font-semibold text-slate-200">${item.nama}</p>
-                                <p class="text-[10px] text-slate-400">${item.info}</p>
+                                <p class="text-[10px] text-slate-400">${item.info} • @ ${formatRupiah(item.harga)}${tombolTipe}</p>
                             </div>
-                            <div class="flex items-center gap-3">
-                                <div class="text-right">
-                                    <p class="text-xs font-bold text-emerald-400">${formatRupiah(subtotal)}</p>
-                                    <p class="text-[10px] text-slate-400">x${item.qty}</p>
+                            <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="ubahQtyItem(${index}, -1)" class="w-6 h-6 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm leading-none">−</button>
+                                    <input type="number" value="${item.qty}" min="0" step="any" onchange="setQtyItem(${index}, this.value)" class="w-14 text-center bg-slate-900 border border-slate-700 rounded px-1 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                                    <button type="button" onclick="ubahQtyItem(${index}, 1)" class="w-6 h-6 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm leading-none">+</button>
                                 </div>
-                                <button onclick="hapusItem(${index})" class="text-rose-400 hover:text-rose-300 text-xs px-1">✕</button>
+                                <div class="text-right min-w-[70px]">
+                                    <p class="text-xs font-bold text-emerald-400">${formatRupiah(subtotal)}</p>
+                                </div>
+                                <button type="button" onclick="hapusItem(${index})" class="text-rose-400 hover:text-rose-300 text-xs px-1">✕</button>
                             </div>
                         </div>
                     `;
@@ -855,6 +939,7 @@
                             <span>${item.qty}x ${item.nama}</span>
                             <span>${subtotal.toLocaleString('id-ID')}</span>
                         </div>
+                        <div class="text-[9px] text-gray-500 pl-3">@ ${Number(item.harga).toLocaleString('id-ID')}${item.tipeHarga === 'grosir' ? ' (grosir)' : ''}</div>
                     `;
                 });
             }
@@ -878,7 +963,147 @@
             document.getElementById('cfg-nama-toko').value = profilToko.nama;
             document.getElementById('cfg-alamat-toko').value = profilToko.alamat;
             document.getElementById('cfg-nama-kasir').value = profilToko.kasir;
+            tampilkanInfoBackup();
             document.getElementById('modal-pengaturan').classList.remove('hidden');
+        }
+
+        // ===== BACKUP & RESTORE DATA =====
+        const VERSI_APLIKASI = '1.16';
+
+        function tampilkanInfoBackup() {
+            const el = document.getElementById('info-terakhir-backup');
+            if (!el) return;
+            let teks = 'Belum pernah ekspor backup di komputer ini.';
+            try {
+                const t = localStorage.getItem('terakhirBackup');
+                if (t) teks = 'Terakhir ekspor backup: ' + formatWaktuLengkap(new Date(t));
+            } catch (e) {}
+            el.textContent = teks;
+
+            const elAuto = document.getElementById('info-auto-backup');
+            const wrapAuto = document.getElementById('wrap-auto-backup');
+            if (elAuto && wrapAuto && autoBackupTersedia()) {
+                wrapAuto.classList.remove('hidden');
+                let teksAuto = 'Auto-backup otomatis: belum berjalan.';
+                try {
+                    const ta = localStorage.getItem('terakhirAutoBackup');
+                    if (ta) teksAuto = 'Auto-backup terakhir: ' + formatWaktuLengkap(new Date(ta));
+                } catch (e) {}
+                elAuto.textContent = teksAuto;
+            }
+        }
+
+        function autoBackupTersedia() {
+            return !!(window.electronAPI && typeof window.electronAPI.autoBackup === 'function');
+        }
+
+        function bukaFolderAutoBackup() {
+            if (window.electronAPI && typeof window.electronAPI.bukaFolderBackup === 'function') {
+                window.electronAPI.bukaFolderBackup();
+            }
+        }
+
+        function buatIsiBackup() {
+            return {
+                app: 'SyazaniKasir',
+                versiBackup: 1,
+                versiAplikasi: VERSI_APLIKASI,
+                dibuat: new Date().toISOString(),
+                data: { profilToko, masterDatabase, riwayatTransaksi, pesananPending }
+            };
+        }
+
+        // Auto-backup ke folder data aplikasi (hanya versi PC/Electron). Satu file per hari,
+        // ditimpa dengan data terbaru; 14 hari terakhir disimpan oleh main.js.
+        function autoBackupSekarang() {
+            if (!autoBackupTersedia() || !dataSiapDisimpan) return;
+            const kosong = masterDatabase.length === 0 && riwayatTransaksi.length === 0 && pesananPending.length === 0;
+            if (kosong) return;
+            try {
+                window.electronAPI.autoBackup('harian', JSON.stringify(buatIsiBackup()))
+                    .then((r) => {
+                        if (r && r.status) {
+                            try { localStorage.setItem('terakhirAutoBackup', new Date().toISOString()); } catch (e) {}
+                            tampilkanInfoBackup();
+                        }
+                    })
+                    .catch((err) => console.error('Auto-backup gagal', err));
+            } catch (err) {
+                console.error('Auto-backup gagal', err);
+            }
+        }
+
+        function eksporBackup() {
+            const isi = buatIsiBackup();
+            const blob = new Blob([JSON.stringify(isi)], { type: 'application/json' });
+            const d = new Date();
+            const pad = (n) => n < 10 ? '0' + n : n;
+            const nama = `Backup-SyazaniKasir-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = nama;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+            try { localStorage.setItem('terakhirBackup', d.toISOString()); } catch (e) {}
+            tampilkanInfoBackup();
+            tampilkanNotifSingkat('✅ Backup dibuat: ' + nama);
+        }
+
+        function imporBackup(event) {
+            const input = event.target;
+            const file = input.files && input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    // Terima format backup resmi, atau objek data mentah yang punya masterDatabase
+                    const data = (parsed && parsed.app === 'SyazaniKasir' && parsed.data) ? parsed.data
+                        : (parsed && Array.isArray(parsed.masterDatabase) ? parsed : null);
+                    if (!data || !Array.isArray(data.masterDatabase)) {
+                        alert('⚠️ File ini bukan backup Syazani Kasir yang valid. Data TIDAK diubah.');
+                        return;
+                    }
+                    const jmlProduk = data.masterDatabase.length;
+                    const jmlTrx = Array.isArray(data.riwayatTransaksi) ? data.riwayatTransaksi.length : 0;
+                    const jmlPesanan = Array.isArray(data.pesananPending) ? data.pesananPending.length : 0;
+                    const tglBackup = parsed.dibuat ? formatWaktuLengkap(new Date(parsed.dibuat)) : '(tanggal tidak diketahui)';
+                    const lanjut = confirm(
+                        `Backup tanggal ${tglBackup}\n\n` +
+                        `• ${jmlProduk} produk\n• ${jmlTrx} transaksi\n• ${jmlPesanan} pesanan belum lunas\n\n` +
+                        `Data yang ada sekarang akan DIGANTI dengan isi backup ini.\n` +
+                        `(Disarankan Ekspor Backup dulu kalau data sekarang masih dibutuhkan.)\n\nLanjutkan?`
+                    );
+                    if (!lanjut) return;
+
+                    // Salinan pengaman data sekarang (disimpan otomatis di folder backup PC)
+                    // sebelum diganti oleh isi file backup.
+                    if (autoBackupTersedia() && dataSiapDisimpan) {
+                        try { window.electronAPI.autoBackup('sebelum-impor', JSON.stringify(buatIsiBackup())); } catch (e) {}
+                    }
+
+                    if (data.profilToko && typeof data.profilToko === 'object') profilToko = data.profilToko;
+                    masterDatabase = data.masterDatabase;
+                    riwayatTransaksi = (Array.isArray(data.riwayatTransaksi) ? data.riwayatTransaksi : [])
+                        .map(trx => ({ status: 'lunas', ...trx }));
+                    pesananPending = Array.isArray(data.pesananPending) ? data.pesananPending : [];
+                    keranjang = [];
+                    pesananAktif = null;
+                    dataSiapDisimpan = true; // pemulihan oleh pengguna = data sah, penyimpanan boleh jalan
+                    peringatanBlokirTampil = false;
+                    updateUI();
+                    tutupModalPengaturan();
+                    alert(`✅ Backup berhasil dipulihkan: ${jmlProduk} produk, ${jmlTrx} transaksi.`);
+                } catch (err) {
+                    console.error('Gagal impor backup', err);
+                    alert('⚠️ File backup rusak atau tidak bisa dibaca. Data TIDAK diubah.');
+                } finally {
+                    input.value = '';
+                }
+            };
+            reader.readAsText(file);
         }
 
         function tutupModalPengaturan() {
@@ -923,24 +1148,6 @@
             renderLaporan();
         }
 
-        function setModeLaporan(mode) {
-            modeLaporanAktif = mode;
-            const tabelView = document.getElementById('laporan-tabel-view');
-            const grafikView = document.getElementById('laporan-grafik-view');
-            if (tabelView) tabelView.classList.toggle('hidden', mode !== 'tabel');
-            if (grafikView) grafikView.classList.toggle('hidden', mode !== 'grafik');
-
-            ['tabel', 'grafik'].forEach(m => {
-                const btn = document.getElementById(`mode-${m}`);
-                if (!btn) return;
-                btn.className = m === mode
-                    ? "px-3 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white shadow"
-                    : "px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700";
-            });
-
-            if (mode === 'grafik') renderGrafikLaporan();
-        }
-
         function renderLaporan() {
             const tbody = document.getElementById('riwayat-transaksi-body');
             tbody.innerHTML = "";
@@ -950,6 +1157,11 @@
             let totalBelumLunas = 0;
             let countTransaksi = 0;
             let countBelumLunas = 0;
+            let totalModalTerjual = 0;
+            let totalUntung = 0;
+            let omzetBerModal = 0;
+            let countLunasDenganModal = 0;
+            let countLunasTanpaModal = 0;
 
             dataFilteredSaatIni = riwayatTransaksi.filter(trx => {
                 const d = new Date(trx.waktu);
@@ -972,14 +1184,23 @@
             });
 
             if (dataFilteredSaatIni.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-500">Belum ada riwayat transaksi pada periode/status ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Belum ada riwayat transaksi pada periode/status ini.</td></tr>`;
             } else {
                 dataFilteredSaatIni.forEach(trx => {
                     const status = trx.status || 'lunas';
                     countTransaksi++;
 
+                    const laba = hitungLabaTransaksi(trx);
                     if (status === 'lunas') {
                         totalPemasukan += trx.total;
+                        if (laba.ada) {
+                            totalModalTerjual += laba.modal;
+                            totalUntung += laba.untung;
+                            omzetBerModal += trx.total;
+                            countLunasDenganModal++;
+                        } else {
+                            countLunasTanpaModal++;
+                        }
                     } else {
                         totalBelumLunas += trx.total;
                         countBelumLunas++;
@@ -1002,6 +1223,7 @@
                             <td class="p-3 text-slate-300">${formatWaktuLengkap(new Date(trx.waktu))}</td>
                             <td class="p-3 text-slate-400 max-w-xs truncate">${infoPembeli}${ringkasanItem}</td>
                             <td class="p-3 text-right font-bold text-emerald-400">${formatRupiah(trx.total)}</td>
+                            <td class="p-3 text-right font-semibold ${status === 'lunas' && laba.ada ? (laba.untung >= 0 ? 'text-sky-300' : 'text-rose-400') : 'text-slate-500'}" title="${status !== 'lunas' ? 'Dihitung setelah lunas' : (laba.ada ? 'Total - modal barang' : 'Data modal belum lengkap')}">${status === 'lunas' && laba.ada ? formatRupiah(laba.untung) : '-'}</td>
                             <td class="p-3 text-center">${badgeStatus}</td>
                             <td class="p-3 text-center">
                                 <div class="flex items-center justify-center gap-1 flex-wrap">
@@ -1019,319 +1241,30 @@
             document.getElementById('total-transaksi-count').innerText = `${countTransaksi} Transaksi`;
             document.getElementById('periode-label').innerText = filterAktif.toUpperCase();
 
+            const elModal = document.getElementById('total-modal');
+            const elUntung = document.getElementById('total-untung');
+            const elMargin = document.getElementById('total-margin');
+            const elInfoModal = document.getElementById('info-data-modal');
+            if (elModal) elModal.innerText = formatRupiah(totalModalTerjual);
+            if (elUntung) {
+                elUntung.innerText = formatRupiah(totalUntung);
+                elUntung.className = 'text-2xl font-bold mt-1 ' + (totalUntung >= 0 ? 'text-sky-300' : 'text-rose-400');
+            }
+            if (elMargin) {
+                const margin = omzetBerModal > 0 ? (totalUntung / omzetBerModal) * 100 : 0;
+                elMargin.innerText = (Math.round(margin * 10) / 10).toLocaleString('id-ID') + '%';
+            }
+            if (elInfoModal) {
+                elInfoModal.textContent = countLunasTanpaModal > 0
+                    ? `Dihitung dari ${countLunasDenganModal} transaksi lunas yang data modalnya lengkap. ${countLunasTanpaModal} transaksi lunas lain tidak ikut dihitung (transaksi lama / produk atau input manual tanpa modal).`
+                    : `Dihitung dari ${countLunasDenganModal} transaksi lunas. Keuntungan = penjualan - modal barang (belum dikurangi biaya lain seperti listrik/transport).`;
+            }
+
             const belumLunasCard = document.getElementById('total-belum-lunas');
             const belumLunasCountEl = document.getElementById('total-belum-lunas-count');
             if (belumLunasCard) belumLunasCard.innerText = formatRupiah(totalBelumLunas);
             if (belumLunasCountEl) belumLunasCountEl.innerText = `${countBelumLunas} Pesanan`;
-
-            if (modeLaporanAktif === 'grafik') renderGrafikLaporan();
         }
-
-        // ===================== GRAFIK LAPORAN (Canvas, tanpa library eksternal) =====================
-
-        function agregasiTrenHarian(transaksi) {
-            const lunas = transaksi.filter(t => (t.status || 'lunas') === 'lunas');
-            const map = new Map();
-            lunas.forEach(t => {
-                const d = new Date(t.waktu);
-                const key = d.toISOString().slice(0, 10);
-                if (!map.has(key)) map.set(key, { label: `${d.getDate()}/${d.getMonth()+1}`, total: 0, tanggal: d });
-                map.get(key).total += t.total;
-            });
-            return Array.from(map.values()).sort((a, b) => a.tanggal - b.tanggal);
-        }
-
-        function agregasiTopProduk(transaksi, maxItem = 6) {
-            const lunas = transaksi.filter(t => (t.status || 'lunas') === 'lunas');
-            const map = new Map();
-            lunas.forEach(t => {
-                (t.items || []).forEach(it => {
-                    const nilai = (it.qty || 1) * (it.harga || 0);
-                    map.set(it.nama, (map.get(it.nama) || 0) + nilai);
-                });
-            });
-            return Array.from(map.entries())
-                .map(([label, total]) => ({ label, total }))
-                .sort((a, b) => b.total - a.total)
-                .slice(0, maxItem);
-        }
-
-        function gambarRoundRectAtas(ctx, x, y, w, h, r) {
-            r = Math.min(r, w / 2, Math.max(h, 0.01));
-            ctx.beginPath();
-            ctx.moveTo(x, y + h);
-            ctx.lineTo(x, y + r);
-            ctx.arcTo(x, y, x + r, y, r);
-            ctx.lineTo(x + w - r, y);
-            ctx.arcTo(x + w, y, x + w, y + r, r);
-            ctx.lineTo(x + w, y + h);
-            ctx.closePath();
-        }
-
-        function gambarRoundRectKanan(ctx, x, y, w, h, r) {
-            r = Math.min(r, h / 2, Math.max(w, 0.01));
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x + w - r, y);
-            ctx.arcTo(x + w, y, x + w, y + r, r);
-            ctx.lineTo(x + w, y + h - r);
-            ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
-            ctx.lineTo(x, y + h);
-            ctx.closePath();
-        }
-
-        function angkaGridBagus(maxVal) {
-            if (maxVal <= 0) return 1;
-            const kasar = maxVal / 4;
-            const magnitude = Math.pow(10, Math.floor(Math.log10(kasar)));
-            const langkah = [1, 2, 2.5, 5, 10].map(m => m * magnitude).find(l => l >= kasar) || magnitude * 10;
-            return langkah * 4;
-        }
-
-        function gambarLineChart(canvasId, data, opsi = {}) {
-            const canvas = document.getElementById(canvasId);
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            const dpr = window.devicePixelRatio || 1;
-            const cssW = canvas.parentElement.clientWidth;
-            const cssH = opsi.height || 200;
-
-            canvas.style.width = cssW + 'px';
-            canvas.style.height = cssH + 'px';
-            canvas.width = Math.max(1, Math.round(cssW * dpr));
-            canvas.height = Math.max(1, Math.round(cssH * dpr));
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, cssW, cssH);
-
-            if (!data || data.length === 0) {
-                ctx.fillStyle = '#64748b';
-                ctx.font = '11px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('Belum ada data pada periode/status ini', cssW / 2, cssH / 2);
-                return;
-            }
-
-            const warnaGaris = opsi.warna || '#34d399';
-            const labelYW = 48;
-            const padding = { top: 14, right: 14, bottom: 22, left: labelYW };
-            const areaW = Math.max(20, cssW - padding.left - padding.right);
-            const areaH = Math.max(20, cssH - padding.top - padding.bottom);
-
-            const rawMax = Math.max(...data.map(d => d.total), 0);
-            const maxVal = angkaGridBagus(rawMax || 1);
-
-            // Grid horizontal putus-putus + label sumbu Y
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
-            ctx.lineWidth = 1;
-            ctx.setLineDash([3, 4]);
-            ctx.fillStyle = '#64748b';
-            ctx.font = '9px sans-serif';
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'middle';
-            for (let i = 0; i <= 4; i++) {
-                const nilai = maxVal * (1 - i / 4);
-                const y = padding.top + (areaH * i) / 4;
-                ctx.beginPath();
-                ctx.moveTo(padding.left, y);
-                ctx.lineTo(padding.left + areaW, y);
-                ctx.stroke();
-                ctx.fillText(formatRupiahSingkat(Math.round(nilai)), padding.left - 8, y);
-            }
-            ctx.setLineDash([]);
-
-            const n = data.length;
-            const titik = data.map((d, i) => {
-                const x = n === 1 ? padding.left + areaW / 2 : padding.left + (areaW * i) / (n - 1);
-                const y = padding.top + areaH - (Math.min(d.total, maxVal) / maxVal) * areaH;
-                return { x, y, d };
-            });
-
-            function jalurHalus() {
-                ctx.beginPath();
-                ctx.moveTo(titik[0].x, titik[0].y);
-                for (let i = 0; i < titik.length - 1; i++) {
-                    const p0 = titik[i];
-                    const p1 = titik[i + 1];
-                    const cx = (p0.x + p1.x) / 2;
-                    ctx.bezierCurveTo(cx, p0.y, cx, p1.y, p1.x, p1.y);
-                }
-            }
-
-            // Area gradasi di bawah garis
-            if (titik.length > 1) {
-                jalurHalus();
-                ctx.lineTo(titik[titik.length - 1].x, padding.top + areaH);
-                ctx.lineTo(titik[0].x, padding.top + areaH);
-                ctx.closePath();
-                const gradArea = ctx.createLinearGradient(0, padding.top, 0, padding.top + areaH);
-                gradArea.addColorStop(0, 'rgba(52, 211, 153, 0.35)');
-                gradArea.addColorStop(1, 'rgba(52, 211, 153, 0)');
-                ctx.fillStyle = gradArea;
-                ctx.fill();
-
-                // Garis utama
-                jalurHalus();
-                ctx.strokeStyle = warnaGaris;
-                ctx.lineWidth = 2.5;
-                ctx.lineJoin = 'round';
-                ctx.lineCap = 'round';
-                ctx.stroke();
-            }
-
-            // Titik-titik data
-            titik.forEach(t => {
-                ctx.beginPath();
-                ctx.arc(t.x, t.y, 3.5, 0, Math.PI * 2);
-                ctx.fillStyle = '#0f172a';
-                ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = warnaGaris;
-                ctx.stroke();
-            });
-
-            // Label sumbu X (lewati beberapa label kalau titik terlalu banyak)
-            const maxLabel = Math.max(4, Math.floor(areaW / 42));
-            const lompat = Math.max(1, Math.ceil(n / maxLabel));
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = '9px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'alphabetic';
-            titik.forEach((t, i) => {
-                if (i % lompat === 0 || i === titik.length - 1) {
-                    ctx.fillText(t.d.label, t.x, cssH - 6);
-                }
-            });
-        }
-
-        function gambarBarChart(canvasId, data, opsi = {}) {
-            const canvas = document.getElementById(canvasId);
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            const dpr = window.devicePixelRatio || 1;
-            const cssW = canvas.parentElement.clientWidth;
-            const cssH = opsi.height || 200;
-
-            canvas.style.width = cssW + 'px';
-            canvas.style.height = cssH + 'px';
-            canvas.width = Math.max(1, Math.round(cssW * dpr));
-            canvas.height = Math.max(1, Math.round(cssH * dpr));
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, cssW, cssH);
-
-            if (!data || data.length === 0) {
-                ctx.fillStyle = '#64748b';
-                ctx.font = '11px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('Belum ada data pada periode/status ini', cssW / 2, cssH / 2);
-                return;
-            }
-
-            const horizontal = !!opsi.horizontal;
-            const warnaAtas = opsi.warna2 || '#34d399';
-            const warnaBawah = opsi.warna || '#059669';
-            const maxVal = Math.max(...data.map(d => d.total), 1);
-
-            if (horizontal) {
-                const padding = { top: 10, right: 12, bottom: 10, left: 8 };
-                const labelW = 96;
-                const valueW = 56;
-                const areaW = Math.max(20, cssW - padding.left - padding.right - labelW - valueW);
-                const rowH = (cssH - padding.top - padding.bottom) / data.length;
-                const barH = Math.min(22, rowH * 0.6);
-
-                data.forEach((d, i) => {
-                    const yCenter = padding.top + rowH * i + rowH / 2;
-                    const y = yCenter - barH / 2;
-                    const w = Math.max(3, (d.total / maxVal) * areaW);
-                    const xBar = padding.left + labelW;
-
-                    ctx.fillStyle = '#cbd5e1';
-                    ctx.font = '10px sans-serif';
-                    ctx.textAlign = 'left';
-                    ctx.textBaseline = 'middle';
-                    const labelTrunc = d.label.length > 18 ? d.label.slice(0, 17) + '…' : d.label;
-                    ctx.fillText(labelTrunc, padding.left, yCenter);
-
-                    const grad = ctx.createLinearGradient(xBar, 0, xBar + w, 0);
-                    grad.addColorStop(0, warnaBawah);
-                    grad.addColorStop(1, warnaAtas);
-                    ctx.fillStyle = grad;
-                    gambarRoundRectKanan(ctx, xBar, y, w, barH, 5);
-                    ctx.fill();
-
-                    ctx.fillStyle = '#e2e8f0';
-                    ctx.font = 'bold 10px sans-serif';
-                    ctx.textAlign = 'left';
-                    ctx.fillText(formatRupiahSingkat(d.total), xBar + w + 6, yCenter);
-                });
-            } else {
-                const padding = { top: 22, right: 8, bottom: 22, left: 8 };
-                const areaH = cssH - padding.top - padding.bottom;
-                const areaW = cssW - padding.left - padding.right;
-                const gap = Math.min(14, areaW / (data.length * 4));
-                const barW = Math.max(6, (areaW - gap * (data.length + 1)) / data.length);
-
-                data.forEach((d, i) => {
-                    const x = padding.left + gap * (i + 1) + barW * i;
-                    const h = Math.max(2, (d.total / maxVal) * areaH);
-                    const y = padding.top + areaH - h;
-
-                    const grad = ctx.createLinearGradient(0, y, 0, y + h);
-                    grad.addColorStop(0, warnaAtas);
-                    grad.addColorStop(1, warnaBawah);
-                    ctx.fillStyle = grad;
-                    gambarRoundRectAtas(ctx, x, y, barW, h, 5);
-                    ctx.fill();
-
-                    if (h > 16) {
-                        ctx.fillStyle = '#e2e8f0';
-                        ctx.font = 'bold 9px sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'alphabetic';
-                        ctx.fillText(formatRupiahSingkat(d.total), x + barW / 2, y - 4);
-                    }
-
-                    ctx.fillStyle = '#94a3b8';
-                    ctx.font = '9px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(d.label, x + barW / 2, cssH - padding.bottom + 14);
-                });
-            }
-        }
-
-        function renderGrafikLaporan() {
-            const dataLunas = dataFilteredSaatIni.filter(t => (t.status || 'lunas') === 'lunas');
-            const totalOmzet = dataLunas.reduce((a, t) => a + t.total, 0);
-            const rataRata = dataLunas.length ? totalOmzet / dataLunas.length : 0;
-
-            const elOmzet = document.getElementById('grafik-total-omzet');
-            const elRata = document.getElementById('grafik-rata-rata');
-            const elJumlah = document.getElementById('grafik-jumlah-transaksi');
-            const elPeriode = document.getElementById('grafik-periode-label');
-            if (elOmzet) elOmzet.innerText = formatRupiah(totalOmzet);
-            if (elRata) elRata.innerText = formatRupiah(Math.round(rataRata));
-            if (elJumlah) elJumlah.innerText = `${dataLunas.length} Transaksi`;
-            if (elPeriode) elPeriode.innerText = filterAktif.toUpperCase();
-
-            const tren = agregasiTrenHarian(dataFilteredSaatIni);
-            gambarLineChart('chart-tren', tren, { warna: '#34d399', height: 200 });
-
-            const topProduk = agregasiTopProduk(dataFilteredSaatIni);
-            gambarBarChart('chart-top-produk', topProduk, {
-                horizontal: true,
-                warna: '#d97706',
-                warna2: '#fbbf24',
-                height: Math.max(120, topProduk.length * 38 + 20)
-            });
-        }
-
-        window.addEventListener('resize', () => {
-            if (modeLaporanAktif === 'grafik') renderGrafikLaporan();
-        });
-
-        // ===================== AKHIR GRAFIK LAPORAN =====================
 
         function ubahStatusPembayaran(id, statusBaru) {
             const trx = riwayatTransaksi.find(t => t.id === id);
@@ -1410,6 +1343,8 @@
                 "Nama Pembeli/Pemesan": trx.namaPembeli || '-',
                 "Detail Barang Belanja": trx.items.map(i => `${i.qty}x ${i.nama}`).join('; '),
                 "Total Transaksi (Rp)": trx.total,
+                "Modal Barang (Rp)": ((trx.status || 'lunas') === 'lunas' && hitungLabaTransaksi(trx).ada) ? hitungLabaTransaksi(trx).modal : '-',
+                "Keuntungan (Rp)": ((trx.status || 'lunas') === 'lunas' && hitungLabaTransaksi(trx).ada) ? hitungLabaTransaksi(trx).untung : '-',
                 "Status Pembayaran": (trx.status || 'lunas') === 'lunas' ? 'Lunas' : 'Belum Lunas'
             }));
 
@@ -1423,6 +1358,8 @@
                 { wch: 20 },
                 { wch: 40 },
                 { wch: 20 },
+                { wch: 18 },
+                { wch: 18 },
                 { wch: 16 }
             ];
 
@@ -1471,6 +1408,20 @@
         }
 
         function renderDatabaseTable() {
+            const peringatanModal = document.getElementById('peringatan-modal-kosong');
+            if (peringatanModal) {
+                const tanpaModal = masterDatabase.filter(p => modalProduk(p) === null).length;
+                const grosirTanpaMin = masterDatabase.filter(p => Number(p.hargaGrosir) > 0 && !(Number(p.minGrosir) > 0)).length;
+                const pesanPeringatan = [];
+                if (tanpaModal > 0) pesanPeringatan.push(`⚠️ ${tanpaModal} produk belum diisi harga modalnya (klik Edit). Penjualan produk ini belum bisa dihitung keuntungannya di laporan.`);
+                if (grosirTanpaMin > 0) pesanPeringatan.push(`⚠️ ${grosirTanpaMin} produk punya harga grosir tapi "Min. Beli Grosir" belum diisi, jadi harga grosirnya belum dipakai otomatis di kasir (klik Edit).`);
+                if (pesanPeringatan.length > 0) {
+                    peringatanModal.innerHTML = pesanPeringatan.join('<br>');
+                    peringatanModal.classList.remove('hidden');
+                } else {
+                    peringatanModal.classList.add('hidden');
+                }
+            }
             const tbody = document.getElementById('database-table-body');
             const inputCari = document.getElementById('cari-database');
             tbody.innerHTML = "";
@@ -1481,7 +1432,7 @@
                 : masterDatabase;
 
             if (daftarTampil.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-500">Tidak ada produk cocok dengan "${kataKunci}".</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-500">Tidak ada produk cocok dengan "${kataKunci}".</td></tr>`;
                 return;
             }
 
@@ -1499,6 +1450,8 @@
                         <td class="p-2.5">${imgTag}</td>
                         <td class="p-2.5 font-mono text-emerald-400">${item.id}</td>
                         <td class="p-2.5 font-semibold text-slate-200">${item.nama}</td>
+                        <td class="p-2.5">${modalProduk(item) !== null ? formatRupiah(modalProduk(item)) : '<span class="text-amber-400 text-[10px]">belum diisi</span>'}</td>
+                        <td class="p-2.5">${Number(item.hargaGrosir) > 0 ? formatRupiah(item.hargaGrosir) + (Number(item.minGrosir) > 0 ? `<span class="block text-[10px] text-slate-500">mulai beli ${item.minGrosir}</span>` : `<span class="block text-[10px] text-amber-400">min. beli belum diisi</span>`) : '<span class="text-slate-500">-</span>'}</td>
                         <td class="p-2.5">${formatRupiah(item.harga)}</td>
                         <td class="p-2.5"><span class="bg-slate-700 px-2 py-0.5 rounded text-amber-300 font-bold">${item.stok}</span></td>
                         <td class="p-2.5 text-center">
@@ -1518,6 +1471,9 @@
             document.getElementById('edit-produk-barcode').value = item.id;
             document.getElementById('edit-produk-nama').value = item.nama;
             document.getElementById('edit-produk-harga').value = item.harga;
+            document.getElementById('edit-produk-modal').value = modalProduk(item) !== null ? modalProduk(item) : '';
+            document.getElementById('edit-produk-grosir').value = Number(item.hargaGrosir) > 0 ? item.hargaGrosir : '';
+            document.getElementById('edit-produk-min-grosir').value = Number(item.minGrosir) > 0 ? item.minGrosir : '';
             document.getElementById('edit-produk-stok').value = item.stok;
             document.getElementById('modal-edit-produk').classList.remove('hidden');
         }
@@ -1541,8 +1497,16 @@
                 return;
             }
 
+            const modalBaru = angkaAtauNull(document.getElementById('edit-produk-modal').value);
+            const grosirBaru = angkaPositifAtauNull(document.getElementById('edit-produk-grosir').value);
+            const minGrosirBaru = angkaPositifAtauNull(document.getElementById('edit-produk-min-grosir').value);
+            if (!validasiHargaProduk(modalBaru, grosirBaru, hargaBaru, minGrosirBaru)) return;
+
             item.nama = namaBaru;
             item.harga = hargaBaru;
+            item.modal = modalBaru;
+            item.hargaGrosir = grosirBaru;
+            item.minGrosir = grosirBaru !== null ? minGrosirBaru : null;
             item.stok = stokBaru;
 
             updateUI();
@@ -1704,7 +1668,11 @@
                         mainkanBeepScan();
                         document.getElementById('db-barcode').value = decodedText;
                         stopScannerDB();
-                        alert("Kode Barcode Terbaca: " + decodedText);
+                        // Ganti alert() (bisa nyangkut & mengunci semua input di jendela) dengan
+                        // notifikasi ringan + langsung pindah fokus ke kolom Nama biar bisa lanjut ketik.
+                        tampilkanNotifSingkat('✅ Kode Barcode Terbaca: ' + decodedText);
+                        const namaInput = document.getElementById('db-nama');
+                        if (namaInput) namaInput.focus();
                     },
                     (errorMessage) => {}
                 );
@@ -1724,12 +1692,120 @@
             }
         }
 
+        // ===== TAMBAHAN BARU: Baca Angka pakai OCR (tidak mengubah logika buka/tutup kamera di atas) =====
+        // "Jepret & Baca Angka" memakai ulang video kamera yang SUDAH terbuka lewat mulaiScannerDB()
+        // di atas (ambil elemen <video> yang dibuat html5-qrcode di dalam #reader-db) — jadi TIDAK
+        // membuka kamera/stream baru sama sekali, tidak menyentuh fungsi kamera yang sudah ada.
+        let ocrTeksTerakhir = '';
+
+        function ocrTersedia() {
+            return typeof window.electronAPI !== 'undefined' && typeof window.electronAPI.scanOCR === 'function';
+        }
+
+        async function jepretOCRDariScanner() {
+            if (!ocrTersedia()) {
+                alert('⚠️ Fitur baca angka (OCR) hanya tersedia di aplikasi desktop (Electron), belum bisa dipakai di versi web/HP.');
+                return;
+            }
+            const video = document.querySelector('#reader-db video');
+            if (!video || !video.videoWidth) {
+                alert('⚠️ Kamera belum menyala. Klik "Buka Kamera Scan Barcode" dulu, tunggu sampai gambar kamera muncul, baru klik "Jepret & Baca Angka".');
+                return;
+            }
+            const canvas = document.getElementById('ocr-canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            await jalankanOCR(canvas.toDataURL('image/png'));
+        }
+
+        async function prosesFileOCR(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                await jalankanOCR(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function jalankanOCR(dataUrl) {
+            if (!ocrTersedia()) {
+                alert('⚠️ Fitur baca angka (OCR) hanya tersedia di aplikasi desktop (Electron), belum bisa dipakai di versi web/HP.');
+                return;
+            }
+            const hasilWrap = document.getElementById('ocr-hasil-wrap');
+            const hasilTeks = document.getElementById('ocr-hasil-teks');
+            hasilWrap.classList.remove('hidden');
+            hasilTeks.textContent = '⏳ Membaca angka, tunggu sebentar...';
+            try {
+                const hasil = await window.electronAPI.scanOCR(dataUrl);
+                if (!hasil || !hasil.status) {
+                    hasilTeks.textContent = '❌ Gagal membaca: ' + (hasil && hasil.error ? hasil.error : 'tidak diketahui');
+                    ocrTeksTerakhir = '';
+                    return;
+                }
+                // Ambil deretan digit terpanjang dari hasil OCR (biasanya itu kode barcode-nya)
+                const semuaAngka = (hasil.text.match(/\d+/g) || []);
+                const angkaTerpanjang = semuaAngka.sort((a, b) => b.length - a.length)[0] || '';
+                ocrTeksTerakhir = angkaTerpanjang || hasil.text.trim();
+                hasilTeks.textContent = ocrTeksTerakhir
+                    ? ocrTeksTerakhir + ' (keyakinan ' + hasil.confidence + '%)'
+                    : '⚠️ Tidak ada angka terbaca, coba jepret ulang lebih jelas/dekat.';
+            } catch (err) {
+                hasilTeks.textContent = '❌ Terjadi kesalahan OCR: ' + err.message;
+                ocrTeksTerakhir = '';
+            }
+        }
+
+        function isiKanBarcodeDariOCR() {
+            if (!ocrTeksTerakhir) {
+                alert('Belum ada hasil OCR yang valid untuk dipakai.');
+                return;
+            }
+            document.getElementById('db-barcode').value = ocrTeksTerakhir;
+            const namaInput = document.getElementById('db-nama');
+            if (namaInput) namaInput.focus();
+        }
+
+        // Notifikasi kecil non-blocking (pengganti alert() supaya tidak ada popup yang bisa
+        // nyangkut/mengunci input lain di jendela).
+        let notifSingkatTimer = null;
+        function tampilkanNotifSingkat(pesan) {
+            let el = document.getElementById('notif-singkat');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'notif-singkat';
+                el.className = 'fixed top-4 right-4 z-[9999] bg-emerald-600 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-lg transition-opacity duration-300';
+                document.body.appendChild(el);
+            }
+            el.textContent = pesan;
+            el.style.opacity = '1';
+            clearTimeout(notifSingkatTimer);
+            notifSingkatTimer = setTimeout(() => { el.style.opacity = '0'; }, 2500);
+        }
+
         function panggilKeKasir(kode) {
-            cariAtauTambahKeKasir(kode);
+            cariAtauTambahKeKasir(kode, 1);
             switchTab('kasir');
         }
 
-        function cariAtauTambahKeKasir(kode) {
+        // Ambil jumlah dari kolom "Jumlah yang ditambahkan" (default 1 kalau kosong/tidak valid)
+        function ambilQtyTambah() {
+            const el = document.getElementById('qty-tambah');
+            const v = el ? parseFloat(el.value) : 1;
+            return (isNaN(v) || v <= 0) ? 1 : v;
+        }
+
+        function resetQtyTambah() {
+            const el = document.getElementById('qty-tambah');
+            if (el) el.value = 1;
+        }
+
+        function cariAtauTambahKeKasir(kode, qty) {
+            const dariKolom = (qty === undefined);
+            const jumlah = dariKolom ? ambilQtyTambah() : qty;
+
             const produk = masterDatabase.find(p => p.id === kode);
             if (!produk) {
                 alert(`Kode "${kode}" tidak ditemukan!`);
@@ -1744,18 +1820,27 @@
                 alert(`Stok "${produk.nama}" habis, tidak bisa ditambahkan ke keranjang!`);
                 return;
             }
-            if (qtyDiKeranjang + 1 > produk.stok) {
-                alert(`Stok "${produk.nama}" tidak mencukupi! Sisa stok: ${produk.stok}, sudah ${qtyDiKeranjang} di keranjang.`);
+            if (qtyDiKeranjang + jumlah > produk.stok) {
+                alert(`Stok "${produk.nama}" tidak mencukupi! Sisa stok: ${produk.stok}, sudah ${qtyDiKeranjang} di keranjang, mau menambah ${jumlah}.`);
                 return;
             }
 
-            keranjang.push({
-                id: produk.id,
-                nama: produk.nama,
-                harga: produk.harga,
-                qty: 1,
-                info: `Kode: ${produk.id}`
-            });
+            // Produk yang sama digabung jadi satu baris (jumlah bertambah), bukan baris baru
+            const sudahAda = keranjang.find(item => item.id === produk.id);
+            if (sudahAda) {
+                sudahAda.qty += jumlah;
+            } else {
+                keranjang.push({
+                    id: produk.id,
+                    nama: produk.nama,
+                    harga: produk.harga,
+                    modal: modalProduk(produk),
+                    tipeHarga: 'ecer',
+                    qty: jumlah,
+                    info: `Kode: ${produk.id}`
+                });
+            }
+            if (dariKolom) resetQtyTambah();
             updateUI();
         }
 
@@ -1795,17 +1880,25 @@
             const harga = parseFloat(document.getElementById('db-harga').value);
             const stok = parseInt(document.getElementById('db-stok').value);
             const fileInput = document.getElementById('db-foto');
+            const modal = angkaAtauNull(document.getElementById('db-modal').value);
+            const hargaGrosir = angkaPositifAtauNull(document.getElementById('db-grosir').value);
+            const minGrosir = angkaPositifAtauNull(document.getElementById('db-min-grosir').value);
+
+            if (!validasiHargaProduk(modal, hargaGrosir, harga, minGrosir)) return;
 
             if (!barcode) {
                 barcode = "UMKM-" + Date.now().toString().slice(-6);
             }
 
             const simpanProduk = (fotoURL) => {
-                masterDatabase.push({ id: barcode, nama: nama, harga: harga, stok: stok, foto: fotoURL });
+                masterDatabase.push({ id: barcode, nama: nama, harga: harga, modal: modal, hargaGrosir: hargaGrosir, minGrosir: hargaGrosir !== null ? minGrosir : null, stok: stok, foto: fotoURL });
 
                 document.getElementById('db-barcode').value = "";
                 document.getElementById('db-nama').value = "";
                 document.getElementById('db-harga').value = "";
+                document.getElementById('db-modal').value = "";
+                document.getElementById('db-grosir').value = "";
+                document.getElementById('db-min-grosir').value = "";
                 document.getElementById('db-stok').value = "";
                 document.getElementById('db-foto').value = "";
 
@@ -1862,21 +1955,68 @@
 
         function tambahItemManual(e) {
             e.preventDefault();
-            const nama = document.getElementById('input-nama').value;
+            const nama = document.getElementById('input-nama').value.trim();
             const harga = parseFloat(document.getElementById('input-harga').value);
+            const modalManual = angkaAtauNull(document.getElementById('input-modal').value);
+            const qtyEl = document.getElementById('input-qty');
+            let qty = qtyEl ? parseFloat(qtyEl.value) : 1;
+            if (isNaN(qty) || qty <= 0) qty = 1;
 
             if (nama && harga) {
-                keranjang.push({
-                    id: Date.now(),
-                    nama: nama,
-                    harga: harga,
-                    qty: 1,
-                    info: "Input Manual"
-                });
+                // Barang manual dengan nama & harga sama digabung jadi satu baris
+                const sama = keranjang.find(i => i.info === "Input Manual" && i.nama === nama && i.harga === harga && (i.modal === undefined ? null : i.modal) === modalManual);
+                if (sama) {
+                    sama.qty += qty;
+                } else {
+                    keranjang.push({
+                        id: Date.now(),
+                        nama: nama,
+                        harga: harga,
+                        modal: modalManual,
+                        tipeHarga: 'ecer',
+                        qty: qty,
+                        info: "Input Manual"
+                    });
+                }
                 document.getElementById('input-nama').value = "";
                 document.getElementById('input-harga').value = "";
+                document.getElementById('input-modal').value = "";
+                if (qtyEl) qtyEl.value = 1;
                 updateUI();
             }
+        }
+
+        // Cek batas stok untuk item keranjang yang berasal dari database produk
+        function stokMaksItem(item) {
+            const produk = masterDatabase.find(p => p.id === item.id);
+            return produk ? produk.stok : Infinity;
+        }
+
+        function setQtyItem(index, nilai) {
+            const item = keranjang[index];
+            if (!item) return;
+            const baru = parseFloat(nilai);
+            if (isNaN(baru) || baru <= 0) {
+                alert('Jumlah harus lebih dari 0. Untuk menghapus barang, klik tombol ✕.');
+                updateUI();
+                return;
+            }
+            const maks = stokMaksItem(item);
+            if (baru > maks) {
+                alert(`Stok "${item.nama}" tidak mencukupi! Sisa stok: ${maks}.`);
+                updateUI();
+                return;
+            }
+            item.qty = baru;
+            updateUI();
+        }
+
+        function ubahQtyItem(index, delta) {
+            const item = keranjang[index];
+            if (!item) return;
+            const baru = item.qty + delta;
+            if (baru <= 0) return;
+            setQtyItem(index, baru);
         }
 
         function hapusItem(index) {
@@ -1944,7 +2084,7 @@
             let totalPesanan = 0;
             const itemsDetail = keranjang.map(item => {
                 totalPesanan += item.harga * item.qty;
-                return { id: item.id, nama: item.nama, harga: item.harga, qty: item.qty, info: item.info };
+                return { id: item.id, nama: item.nama, harga: item.harga, modal: item.modal, tipeHarga: item.tipeHarga, qty: item.qty, info: item.info };
             });
 
             const idPesanan = "PESAN-" + Date.now().toString().slice(-6);
@@ -2052,7 +2192,7 @@
                 if (!lanjut) return;
             }
 
-            keranjang = p.items.map(item => ({ id: item.id, nama: item.nama, harga: item.harga, qty: item.qty, info: item.info }));
+            keranjang = p.items.map(item => ({ id: item.id, nama: item.nama, harga: item.harga, modal: item.modal, tipeHarga: item.tipeHarga, hargaTerkunci: true, qty: item.qty, info: item.info }));
             pesananAktif = { namaPembeli: p.namaPembeli, catatan: p.catatan };
             pesananPending = pesananPending.filter(x => x.id !== id);
 
@@ -2082,13 +2222,22 @@
 
             keranjang.forEach(item => {
                 totalTransaksi += (item.harga * item.qty);
+
+                const produk = masterDatabase.find(p => p.id === item.id);
+                // Modal dicatat per item saat transaksi lunas (produk database: modal terbaru produk;
+                // kalau belum diisi pakai catatan di keranjang; input manual: modal yang diketik).
+                const modalProdukSkrg = modalProduk(produk);
+                const modalItem = modalProdukSkrg !== null
+                    ? modalProdukSkrg
+                    : (typeof item.modal === 'number' && item.modal >= 0 ? item.modal : null);
                 itemsDetail.push({
                     nama: item.nama,
                     qty: item.qty,
-                    harga: item.harga
+                    harga: item.harga,
+                    modal: modalItem,
+                    tipeHarga: item.tipeHarga || 'ecer'
                 });
 
-                const produk = masterDatabase.find(p => p.id === item.id);
                 if (produk) {
                     produk.stok = Math.max(0, produk.stok - item.qty);
                 }
@@ -2133,10 +2282,6 @@
             document.getElementById(`mob-${tab}`).className = "relative flex flex-col items-center text-emerald-400 text-[10px] font-medium";
             
             document.getElementById('page-title').innerText = `Mode ${tab.charAt(0).toUpperCase() + tab.slice(1)} (Offline)`;
-
-            if (tab === 'keuangan' && modeLaporanAktif === 'grafik') {
-                setTimeout(renderGrafikLaporan, 30);
-            }
         }
 
         function cetakStruk() { window.print(); }
@@ -2158,7 +2303,7 @@
             keranjang.forEach(item => {
                 const sub = item.harga * item.qty;
                 total += sub;
-                pesan += `${item.nama} (${item.qty}x) : ${formatRupiah(sub)}\n`;
+                pesan += `${item.qty}x ${item.nama} @${formatRupiah(item.harga)} = ${formatRupiah(sub)}\n`;
             });
             pesan += "-----------------------------------\n";
             pesan += `*TOTAL: ${formatRupiah(total)}*\nKasir: ${profilToko.kasir}\nTerima kasih!`;
@@ -2166,28 +2311,12 @@
             window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank');
         }
 
-        // PENTING: fungsi `async` yang dideklarasikan di dalam blok (try{...}) TIDAK otomatis
-        // menjadi variabel global di browser, walaupun fungsi biasa (non-async) bisa.
-        // Ini sebabnya tombol dengan onclick="..." untuk fungsi async gagal dengan error
-        // "X is not defined" — HTML memanggil dari scope global, tapi fungsinya cuma ada
-        // di scope try-block. Fix: daftarkan eksplisit ke objek window di sini.
-        window.mulaiScannerKasir = mulaiScannerKasir;
-        window.stopScanner = stopScanner;
-        window.mulaiScannerDB = mulaiScannerDB;
-        window.stopScannerDB = stopScannerDB;
-        window.eksporBackupJSON = eksporBackupJSON;
-        window.pilihFileImport = pilihFileImport;
-        window.importBackupJSON = importBackupJSON;
-        window.setModeLaporan = setModeLaporan;
-
         muatData().then(() => {
             updateUI();
-            backupHarianOtomatis();
+            // Auto-backup: sekali saat dibuka, lalu tiap 15 menit selama aplikasi menyala
+            setTimeout(autoBackupSekarang, 5000);
+            setInterval(autoBackupSekarang, 15 * 60 * 1000);
         });
-      } catch (fatalErr) {
-        alert('❌ FATAL ERROR — skrip aplikasi berhenti!\n\nPesan: ' + fatalErr.message + '\n\nStack:\n' + (fatalErr.stack || '(tidak ada stack)'));
-        console.error('FATAL ERROR saat inisialisasi aplikasi:', fatalErr);
-      }
     </script>
 </body>
 </html>
