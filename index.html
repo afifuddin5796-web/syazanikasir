@@ -29,6 +29,42 @@
         .border-sky-700\/50 { border-color: rgb(3 105 161 / 0.5); }
         @media (min-width: 768px) { .md\:col-span-6 { grid-column: span 6 / span 6; } }
     </style>
+    <style id="css-laporan-grafik">
+        .lp-grafik-wrap { background:#0f172a; border:1px solid #334155; border-radius:0.75rem; padding:1rem; margin-top:0.5rem; margin-bottom:1.5rem; }
+        .lp-grafik-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:0.75rem; }
+        .lp-judul { font-size:0.75rem; font-weight:700; color:#cbd5e1; text-transform:uppercase; letter-spacing:0.05em; }
+        .lp-sub { font-size:10px; color:#64748b; margin-top:2px; }
+        .lp-stat-row { display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem; }
+        .lp-stat { flex:1 1 130px; background:#1e293b; border:1px solid #334155; border-radius:0.5rem; padding:0.5rem 0.75rem; min-width:0; }
+        .lp-stat-label { font-size:10px; color:#94a3b8; }
+        .lp-stat-nilai { font-size:0.9rem; font-weight:700; color:#e2e8f0; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .lp-stat-sub { font-size:10px; color:#64748b; margin-top:1px; }
+        .lp-kosong { text-align:center; color:#64748b; font-size:0.75rem; padding:2rem 0.5rem; }
+        .lp-detail { font-size:11px; color:#94a3b8; margin-top:0.5rem; min-height:1rem; }
+        .lp-detail b { color:#e2e8f0; }
+        .lp-catatan { font-size:10px; color:#64748b; margin-top:0.5rem; line-height:1.4; }
+        .lp-baris { white-space:nowrap; line-height:1.25rem; }
+        .lp-blok { height:2.5rem; }
+        .lp-blok-kecil { height:1.25rem; }
+        .lp-item { max-width:210px; overflow:hidden; text-overflow:ellipsis; color:#cbd5e1; }
+        .lp-sub-item { font-size:10px; color:#64748b; }
+        .lp-nowrap { white-space:nowrap; }
+        .lp-rentang { max-width:100%; }
+        @media (max-width: 480px) {
+            .lp-rentang button { padding:6px 8px; font-size:11px; }
+            .lp-grafik-wrap { padding:0.75rem; }
+        }
+        .lp-tag { font-size:9px; padding:0 4px; border-radius:4px; background:rgba(14,165,233,0.2); color:#7dd3fc; border:1px solid rgba(14,165,233,0.4); }
+        .lp-info { font-size:11px; color:#94a3b8; }
+        .lp-redup { color:#64748b; }
+        .lp-stok-ok { color:#cbd5e1; font-weight:600; }
+        .lp-stok-tipis { color:#fbbf24; font-weight:700; }
+        .lp-stok-habis { color:#fb7185; font-weight:700; }
+        .lp-untung { color:#7dd3fc; }
+        .lp-rugi { color:#fb7185; }
+        .lp-margin { font-size:10px; font-weight:400; color:#94a3b8; }
+        .lp-nama-pembeli { color:#fcd34d; font-weight:600; }
+    </style>
     <!-- html2canvas -->
     <script src="lib/html2canvas.min.js"></script>
     <!-- HTML5 Barcode & QR Scanner Library -->
@@ -96,7 +132,7 @@
                 <h1 class="text-lg font-bold text-emerald-400 flex items-center gap-2">
                     🛒 Syazani Kasir
                 </h1>
-                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.16</span>
+                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.17</span>
             </div>
 
             <nav class="p-3 space-y-1">
@@ -413,6 +449,25 @@
                     </div>
                     <p id="info-data-modal" class="text-[10px] text-slate-500 mb-6"></p>
 
+                    <div class="lp-grafik-wrap">
+                        <div class="lp-grafik-head">
+                            <div>
+                                <div class="lp-judul">📈 Grafik Keuntungan</div>
+                                <div id="grafik-subjudul" class="lp-sub"></div>
+                            </div>
+                            <div class="lp-rentang flex gap-1 bg-slate-900 p-1 rounded-lg border border-slate-700">
+                                <button type="button" onclick="setRentangGrafik('harian')" id="grafik-rentang-harian" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white shadow">Harian</button>
+                                <button type="button" onclick="setRentangGrafik('mingguan')" id="grafik-rentang-mingguan" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700">Mingguan</button>
+                                <button type="button" onclick="setRentangGrafik('bulanan')" id="grafik-rentang-bulanan" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700">Bulanan</button>
+                                <button type="button" onclick="setRentangGrafik('tahunan')" id="grafik-rentang-tahunan" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700">Tahunan</button>
+                            </div>
+                        </div>
+                        <div id="grafik-ringkasan" class="lp-stat-row"></div>
+                        <div id="grafik-keuntungan"></div>
+                        <div id="grafik-detail" class="lp-detail"></div>
+                        <p id="grafik-catatan" class="lp-catatan"></p>
+                    </div>
+
                     <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">📜 RIWAYAT TRANSAKSI TER-REKAP</h4>
                     <div class="overflow-x-auto rounded-lg border border-slate-700">
                         <table class="w-full text-left text-xs text-slate-300 border-collapse">
@@ -421,8 +476,10 @@
                                     <th class="p-3">ID / No. Struk</th>
                                     <th class="p-3">Tanggal & Waktu</th>
                                     <th class="p-3">Item Belanja</th>
+                                    <th class="p-3 text-center">Stok Sekarang</th>
+                                    <th class="p-3">Info Keuangan Produk</th>
                                     <th class="p-3 text-right">Total Transaksi</th>
-                                    <th class="p-3 text-right">Untung</th>
+                                    <th class="p-3 text-right">Untung (Margin)</th>
                                     <th class="p-3 text-center">Status</th>
                                     <th class="p-3 text-center w-52">Aksi</th>
                                 </tr>
@@ -430,6 +487,7 @@
                             <tbody id="riwayat-transaksi-body" class="divide-y divide-slate-700/50"></tbody>
                         </table>
                     </div>
+                    <p class="lp-catatan">Stok = sisa stok produk saat ini (bukan stok saat transaksi). Margin = untung ÷ harga jual. Info Keuangan menampilkan modal, harga jual, dan untung per produk pada transaksi itu.</p>
                 </div>
             </div>
 
@@ -798,6 +856,278 @@
                 });
         }
 
+        // ===== GRAFIK KEUNTUNGAN & RINCIAN RIWAYAT =====
+        const NAMA_BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const NAMA_BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        let rentangGrafik = 'harian';
+        let batangTerpilih = -1; // -1 = periode terakhir
+        let dataGrafikSaatIni = [];
+        let timerResizeGrafik = null;
+
+        function lpEsc(t) {
+            return String(t === undefined || t === null ? '' : t)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function formatAngka(n) {
+            return Math.round(Number(n) || 0).toLocaleString('id-ID');
+        }
+
+        function formatPersen(n) {
+            return (Math.round(n * 10) / 10).toLocaleString('id-ID') + '%';
+        }
+
+        function singkatRupiah(n) {
+            const a = Math.abs(n);
+            const tanda = n < 0 ? '-' : '';
+            const f = (x) => (Math.round(x * 10) / 10).toLocaleString('id-ID');
+            if (a >= 1e9) return tanda + f(a / 1e9) + ' M';
+            if (a >= 1e6) return tanda + f(a / 1e6) + ' jt';
+            if (a >= 1e3) return tanda + f(a / 1e3) + ' rb';
+            return tanda + Math.round(a).toLocaleString('id-ID');
+        }
+
+        function awalHari(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+        function awalMinggu(d) {
+            const x = awalHari(d);
+            x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); // minggu dimulai hari Senin
+            return x;
+        }
+
+        function pad2Grafik(n) { return n < 10 ? '0' + n : '' + n; }
+
+        function siapkanBucketGrafik(rentang) {
+            const sekarang = new Date();
+            const buckets = [];
+            if (rentang === 'harian') {
+                for (let i = 13; i >= 0; i--) {
+                    const d = awalHari(sekarang);
+                    d.setDate(d.getDate() - i);
+                    const akhir = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+                    buckets.push({ mulai: d, akhir: akhir, label: `${pad2Grafik(d.getDate())}/${pad2Grafik(d.getMonth() + 1)}`, judul: `${d.getDate()} ${NAMA_BULAN_PENDEK[d.getMonth()]} ${d.getFullYear()}` });
+                }
+            } else if (rentang === 'mingguan') {
+                for (let i = 11; i >= 0; i--) {
+                    const d = awalMinggu(sekarang);
+                    d.setDate(d.getDate() - 7 * i);
+                    const akhir = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7);
+                    const terakhir = new Date(akhir.getFullYear(), akhir.getMonth(), akhir.getDate() - 1);
+                    buckets.push({ mulai: d, akhir: akhir, label: `${pad2Grafik(d.getDate())}/${pad2Grafik(d.getMonth() + 1)}`, judul: `Minggu ${d.getDate()} ${NAMA_BULAN_PENDEK[d.getMonth()]} - ${terakhir.getDate()} ${NAMA_BULAN_PENDEK[terakhir.getMonth()]} ${terakhir.getFullYear()}` });
+                }
+            } else if (rentang === 'bulanan') {
+                for (let i = 11; i >= 0; i--) {
+                    const d = new Date(sekarang.getFullYear(), sekarang.getMonth() - i, 1);
+                    const akhir = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+                    buckets.push({ mulai: d, akhir: akhir, label: `${NAMA_BULAN_PENDEK[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, judul: `${NAMA_BULAN_PANJANG[d.getMonth()]} ${d.getFullYear()}` });
+                }
+            } else {
+                for (let i = 4; i >= 0; i--) {
+                    const d = new Date(sekarang.getFullYear() - i, 0, 1);
+                    const akhir = new Date(d.getFullYear() + 1, 0, 1);
+                    buckets.push({ mulai: d, akhir: akhir, label: `${d.getFullYear()}`, judul: `Tahun ${d.getFullYear()}` });
+                }
+            }
+            buckets.forEach(b => { b.untung = 0; b.omzet = 0; b.modal = 0; b.jumlah = 0; });
+            return buckets;
+        }
+
+        function skalaNice(minV, maxV) {
+            if (maxV === minV) maxV = minV + 1000;
+            const kasar = (maxV - minV) / 4;
+            const pangkat = Math.pow(10, Math.floor(Math.log10(kasar)));
+            const frac = kasar / pangkat;
+            const dasar = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 2.5 ? 2.5 : frac <= 5 ? 5 : 10;
+            const langkah = dasar * pangkat;
+            return { langkah: langkah, min: Math.floor(minV / langkah) * langkah, max: Math.ceil(maxV / langkah) * langkah };
+        }
+
+        function setRentangGrafik(r) {
+            rentangGrafik = r;
+            batangTerpilih = -1;
+            renderGrafikKeuntungan();
+        }
+
+        function pilihBatangGrafik(i) {
+            batangTerpilih = i;
+            renderGrafikKeuntungan();
+        }
+
+        function renderGrafikKeuntungan() {
+            const elGrafik = document.getElementById('grafik-keuntungan');
+            if (!elGrafik) return;
+
+            ['harian', 'mingguan', 'bulanan', 'tahunan'].forEach(r => {
+                const btn = document.getElementById('grafik-rentang-' + r);
+                if (btn) btn.className = r === rentangGrafik
+                    ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white shadow'
+                    : 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700';
+            });
+            const subjudul = { harian: '14 hari terakhir', mingguan: '12 minggu terakhir (Senin - Minggu)', bulanan: '12 bulan terakhir', tahunan: '5 tahun terakhir' };
+            const satuan = { harian: 'hari', mingguan: 'minggu', bulanan: 'bulan', tahunan: 'tahun' };
+            document.getElementById('grafik-subjudul').textContent = subjudul[rentangGrafik];
+
+            // kumpulkan transaksi lunas (yang data modalnya lengkap) ke tiap periode
+            const buckets = siapkanBucketGrafik(rentangGrafik);
+            dataGrafikSaatIni = buckets;
+            const awal = buckets[0].mulai;
+            const akhirRentang = buckets[buckets.length - 1].akhir;
+            let denganModal = 0;
+            let tanpaModal = 0;
+            riwayatTransaksi.forEach(trx => {
+                if ((trx.status || 'lunas') !== 'lunas') return;
+                const t = new Date(trx.waktu);
+                if (isNaN(t.getTime()) || t < awal || t >= akhirRentang) return;
+                const laba = hitungLabaTransaksi(trx);
+                if (!laba.ada) { tanpaModal++; return; }
+                const b = buckets.find(x => t >= x.mulai && t < x.akhir);
+                if (!b) return;
+                b.untung += laba.untung;
+                b.omzet += trx.total;
+                b.modal += laba.modal;
+                b.jumlah++;
+                denganModal++;
+            });
+
+            const elRingkasan = document.getElementById('grafik-ringkasan');
+            const elDetail = document.getElementById('grafik-detail');
+            const elCatatan = document.getElementById('grafik-catatan');
+            elCatatan.textContent = (denganModal > 0
+                ? `Dihitung dari ${denganModal} transaksi lunas yang data modalnya lengkap` + (tanpaModal > 0 ? `; ${tanpaModal} transaksi lunas lain pada rentang ini tidak ikut dihitung (tanpa data modal)` : '') + '. '
+                : (tanpaModal > 0 ? `${tanpaModal} transaksi lunas pada rentang ini belum punya data modal. ` : '')
+            ) + 'Grafik memakai semua transaksi lunas dan tidak terpengaruh filter di atas. Keuntungan = penjualan - modal barang. Klik batang untuk melihat rinciannya.';
+
+            if (denganModal === 0) {
+                elRingkasan.innerHTML = '';
+                elDetail.innerHTML = '';
+                elGrafik.innerHTML = '<div class="lp-kosong">Belum ada transaksi lunas dengan data modal lengkap pada rentang ini.<br>Isi harga modal produk di menu Database supaya keuntungan bisa dihitung.</div>';
+                return;
+            }
+
+            // ringkasan
+            const totalUntung = buckets.reduce((a, b) => a + b.untung, 0);
+            const totalOmzet = buckets.reduce((a, b) => a + b.omzet, 0);
+            const marginTotal = totalOmzet > 0 ? (totalUntung / totalOmzet) * 100 : 0;
+            let terbaik = buckets[0];
+            buckets.forEach(b => { if (b.untung > terbaik.untung) terbaik = b; });
+            elRingkasan.innerHTML =
+                `<div class="lp-stat"><div class="lp-stat-label">Total Untung</div><div class="lp-stat-nilai ${totalUntung >= 0 ? 'lp-untung' : 'lp-rugi'}">${formatRupiah(totalUntung)}</div><div class="lp-stat-sub">margin ${formatPersen(marginTotal)}</div></div>` +
+                `<div class="lp-stat"><div class="lp-stat-label">Penjualan (data modal lengkap)</div><div class="lp-stat-nilai">${formatRupiah(totalOmzet)}</div><div class="lp-stat-sub">${denganModal} transaksi</div></div>` +
+                `<div class="lp-stat"><div class="lp-stat-label">Rata-rata per ${satuan[rentangGrafik]}</div><div class="lp-stat-nilai">${formatRupiah(Math.round(totalUntung / buckets.length))}</div><div class="lp-stat-sub">dari ${buckets.length} ${satuan[rentangGrafik]}</div></div>` +
+                `<div class="lp-stat"><div class="lp-stat-label">Terbaik</div><div class="lp-stat-nilai">${formatRupiah(terbaik.untung)}</div><div class="lp-stat-sub">${terbaik.label}</div></div>`;
+
+            // gambar grafik batang (SVG, tanpa library tambahan)
+            const lebar = Math.max(300, Math.round(elGrafik.clientWidth || 640));
+            const tinggi = lebar < 480 ? 220 : 260;
+            const kiri = 48, kanan = 10, atas = 20, bawah = 30;
+            const pw = lebar - kiri - kanan;
+            const ph = tinggi - atas - bawah;
+            const nilai = buckets.map(b => b.untung);
+            const skala = skalaNice(Math.min(0, ...nilai), Math.max(0, ...nilai));
+            const rentangY = skala.max - skala.min;
+            const yPos = (v) => atas + ((skala.max - v) / rentangY) * ph;
+            const y0 = yPos(0);
+            const n = buckets.length;
+            const slot = pw / n;
+            const lebarBatang = Math.min(Math.max(slot * 0.6, 6), 44);
+            const terpilih = (batangTerpilih >= 0 && batangTerpilih < n) ? batangTerpilih : n - 1;
+            const langkahLabel = Math.max(1, Math.ceil(38 / slot));
+
+            let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lebar} ${tinggi}" width="100%" role="img" aria-label="Grafik keuntungan ${subjudul[rentangGrafik]}" style="display:block;max-width:100%;height:auto;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">`;
+            const jumlahTick = Math.round(rentangY / skala.langkah);
+            for (let k = 0; k <= jumlahTick; k++) {
+                const v = skala.min + k * skala.langkah;
+                const yy = yPos(v).toFixed(1);
+                const nol = Math.abs(v) < skala.langkah / 1000;
+                svg += `<line x1="${kiri}" x2="${lebar - kanan}" y1="${yy}" y2="${yy}" stroke="${nol ? '#64748b' : '#334155'}" stroke-width="1"${nol ? '' : ' stroke-dasharray="3 3"'}/>`;
+                svg += `<text x="${kiri - 6}" y="${(Number(yy) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#94a3b8">${singkatRupiah(Math.round(v * 1000) / 1000)}</text>`;
+            }
+            buckets.forEach((b, i) => {
+                const xSlot = kiri + slot * i;
+                const xBar = xSlot + (slot - lebarBatang) / 2;
+                const v = b.untung;
+                const yv = yPos(v);
+                if (i === terpilih) svg += `<rect x="${xSlot.toFixed(1)}" y="${atas}" width="${slot.toFixed(1)}" height="${ph}" fill="#1e293b" rx="4"/>`;
+                if (v !== 0) {
+                    const yTop = Math.min(yv, y0);
+                    const h = Math.max(Math.abs(yv - y0), 1.5);
+                    svg += `<rect x="${xBar.toFixed(1)}" y="${yTop.toFixed(1)}" width="${lebarBatang.toFixed(1)}" height="${h.toFixed(1)}" fill="${v >= 0 ? '#38bdf8' : '#fb7185'}" rx="2"/>`;
+                    if (slot >= 34) {
+                        const yLabel = v > 0 ? yv - 4 : yv + 11;
+                        svg += `<text x="${(xSlot + slot / 2).toFixed(1)}" y="${yLabel.toFixed(1)}" text-anchor="middle" font-size="10" fill="#cbd5e1">${singkatRupiah(v)}</text>`;
+                    }
+                }
+                if ((n - 1 - i) % langkahLabel === 0 || i === terpilih) {
+                    svg += `<text x="${(xSlot + slot / 2).toFixed(1)}" y="${tinggi - 10}" text-anchor="middle" font-size="10" fill="${i === terpilih ? '#e2e8f0' : '#94a3b8'}"${i === terpilih ? ' font-weight="700"' : ''}>${b.label}</text>`;
+                }
+                const tooltip = `${b.judul}\nUntung: ${formatRupiah(b.untung)}\nPenjualan: ${formatRupiah(b.omzet)}\nModal: ${formatRupiah(b.modal)}\n${b.jumlah} transaksi`;
+                svg += `<rect x="${xSlot.toFixed(1)}" y="${atas}" width="${slot.toFixed(1)}" height="${ph + bawah}" fill="transparent" style="cursor:pointer" onclick="pilihBatangGrafik(${i})"><title>${tooltip}</title></rect>`;
+            });
+            svg += '</svg>';
+            elGrafik.innerHTML = svg;
+
+            const bt = buckets[terpilih];
+            elDetail.innerHTML = `<b>${bt.judul}</b> - Untung <span class="${bt.untung >= 0 ? 'lp-untung' : 'lp-rugi'}">${formatRupiah(bt.untung)}</span> &bull; Penjualan ${formatRupiah(bt.omzet)} &bull; Modal ${formatRupiah(bt.modal)} &bull; ${bt.jumlah} transaksi`
+                + (bt.omzet > 0 ? ` &bull; margin ${formatPersen((bt.untung / bt.omzet) * 100)}` : '');
+        }
+
+        window.addEventListener('resize', () => {
+            clearTimeout(timerResizeGrafik);
+            timerResizeGrafik = setTimeout(renderGrafikKeuntungan, 150);
+        });
+
+        // Cari produk di database untuk satu item transaksi: pakai id produk kalau ada,
+        // kalau tidak (transaksi lama) cocokkan lewat nama.
+        function cariProdukUntukItem(it) {
+            if (!it) return null;
+            if (it.idProduk) {
+                const p = masterDatabase.find(x => x.id === it.idProduk);
+                if (p) return p;
+            }
+            if (it.nama) {
+                const nm = String(it.nama).trim().toLowerCase();
+                return masterDatabase.find(x => String(x.nama).trim().toLowerCase() === nm) || null;
+            }
+            return null;
+        }
+
+        // Tiga kolom per transaksi (item, stok sekarang, info keuangan) dengan satu baris per barang
+        // supaya sejajar satu sama lain.
+        function rincianItemTransaksi(trx) {
+            const items = Array.isArray(trx.items) ? trx.items : [];
+            let kolomItem = '';
+            let kolomStok = '';
+            let kolomInfo = '';
+            if (trx.namaPembeli) {
+                kolomItem += `<div class="lp-blok-kecil lp-baris lp-nama-pembeli">${lpEsc(trx.namaPembeli)}</div>`;
+                kolomStok += '<div class="lp-blok-kecil"></div>';
+                kolomInfo += '<div class="lp-blok-kecil"></div>';
+            }
+            items.forEach(it => {
+                const prod = cariProdukUntukItem(it);
+                const tagGrosir = it.tipeHarga === 'grosir' ? ' <span class="lp-tag">grosir</span>' : '';
+                kolomItem += `<div class="lp-blok"><div class="lp-baris lp-item" title="${lpEsc(it.nama)}">${lpEsc(it.qty)}x ${lpEsc(it.nama)}</div><div class="lp-baris lp-sub-item">@ ${formatAngka(it.harga)}${tagGrosir}</div></div>`;
+
+                if (prod) {
+                    const habis = prod.stok <= 0;
+                    const tipis = !habis && prod.stok <= 5;
+                    const kelas = habis ? 'lp-stok-habis' : (tipis ? 'lp-stok-tipis' : 'lp-stok-ok');
+                    kolomStok += `<div class="lp-blok"><div class="lp-baris ${kelas}">${lpEsc(prod.stok)}</div><div class="lp-baris lp-sub-item">${habis ? 'habis' : (tipis ? 'menipis' : '&nbsp;')}</div></div>`;
+                } else {
+                    kolomStok += '<div class="lp-blok"><div class="lp-baris lp-redup" title="Barang input manual atau sudah dihapus dari database">-</div></div>';
+                }
+
+                if (typeof it.modal === 'number' && it.modal >= 0) {
+                    const untungItem = (it.harga - it.modal) * it.qty;
+                    const marginItem = it.harga > 0 ? ((it.harga - it.modal) / it.harga) * 100 : 0;
+                    kolomInfo += `<div class="lp-blok"><div class="lp-baris lp-info">Modal ${formatAngka(it.modal)} &bull; Jual ${formatAngka(it.harga)}</div><div class="lp-baris lp-info"><span class="${untungItem >= 0 ? 'lp-untung' : 'lp-rugi'}">Untung ${formatAngka(untungItem)} (${formatPersen(marginItem)})</span></div></div>`;
+                } else {
+                    kolomInfo += '<div class="lp-blok"><div class="lp-baris lp-redup">Modal belum diisi</div></div>';
+                }
+            });
+            return { item: kolomItem, stok: kolomStok, info: kolomInfo };
+        }
+
         // ===== HARGA MODAL / GROSIR / ECER =====
         // Catatan model data: item.harga = HARGA ECER (nama lama dipertahankan supaya fitur lain tidak terganggu).
         // item.modal = harga modal per satuan (null/kosong = belum diisi). item.hargaGrosir = null kalau tidak ada.
@@ -968,7 +1298,7 @@
         }
 
         // ===== BACKUP & RESTORE DATA =====
-        const VERSI_APLIKASI = '1.16';
+        const VERSI_APLIKASI = '1.17';
 
         function tampilkanInfoBackup() {
             const el = document.getElementById('info-terakhir-backup');
@@ -1184,7 +1514,7 @@
             });
 
             if (dataFilteredSaatIni.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Belum ada riwayat transaksi pada periode/status ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-slate-500">Belum ada riwayat transaksi pada periode/status ini.</td></tr>`;
             } else {
                 dataFilteredSaatIni.forEach(trx => {
                     const status = trx.status || 'lunas';
@@ -1217,14 +1547,22 @@
                         ? `<button onclick="ubahStatusPembayaran('${trx.id}', 'belum')" class="text-xs bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-1 rounded hover:bg-rose-500 hover:text-white transition">⏳ Belum Bayar</button>`
                         : `<button onclick="ubahStatusPembayaran('${trx.id}', 'lunas')" class="text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-1 rounded hover:bg-emerald-600 hover:text-white transition">✓ Lunas</button>`;
 
+                    const rincian = rincianItemTransaksi(trx);
+                    const adaLaba = status === 'lunas' && laba.ada;
+                    const warnaUntung = adaLaba ? (laba.untung >= 0 ? 'text-sky-300' : 'text-rose-400') : 'text-slate-500';
+                    const judulUntung = status !== 'lunas' ? 'Dihitung setelah lunas' : (laba.ada ? 'Total - modal barang' : 'Data modal belum lengkap');
+                    const marginTrx = adaLaba && trx.total > 0 ? (laba.untung / trx.total) * 100 : null;
+
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-700/30 border-b border-slate-700/50">
-                            <td class="p-3 font-mono text-emerald-400 font-bold">${trx.id}</td>
+                            <td class="p-3 font-mono text-emerald-400 font-bold lp-nowrap">${trx.id}</td>
                             <td class="p-3 text-slate-300">${formatWaktuLengkap(new Date(trx.waktu))}</td>
-                            <td class="p-3 text-slate-400 max-w-xs truncate">${infoPembeli}${ringkasanItem}</td>
-                            <td class="p-3 text-right font-bold text-emerald-400">${formatRupiah(trx.total)}</td>
-                            <td class="p-3 text-right font-semibold ${status === 'lunas' && laba.ada ? (laba.untung >= 0 ? 'text-sky-300' : 'text-rose-400') : 'text-slate-500'}" title="${status !== 'lunas' ? 'Dihitung setelah lunas' : (laba.ada ? 'Total - modal barang' : 'Data modal belum lengkap')}">${status === 'lunas' && laba.ada ? formatRupiah(laba.untung) : '-'}</td>
-                            <td class="p-3 text-center">${badgeStatus}</td>
+                            <td class="p-3">${rincian.item}</td>
+                            <td class="p-3 text-center">${rincian.stok}</td>
+                            <td class="p-3">${rincian.info}</td>
+                            <td class="p-3 text-right font-bold text-emerald-400 lp-nowrap">${formatRupiah(trx.total)}</td>
+                            <td class="p-3 text-right font-semibold lp-nowrap ${warnaUntung}" title="${judulUntung}">${adaLaba ? formatRupiah(laba.untung) : '-'}${marginTrx !== null ? `<div class="lp-margin">margin ${formatPersen(marginTrx)}</div>` : ''}</td>
+                            <td class="p-3 text-center lp-nowrap">${badgeStatus}</td>
                             <td class="p-3 text-center">
                                 <div class="flex items-center justify-center gap-1 flex-wrap">
                                     ${tombolToggleStatus}
@@ -1264,6 +1602,8 @@
             const belumLunasCountEl = document.getElementById('total-belum-lunas-count');
             if (belumLunasCard) belumLunasCard.innerText = formatRupiah(totalBelumLunas);
             if (belumLunasCountEl) belumLunasCountEl.innerText = `${countBelumLunas} Pesanan`;
+
+            renderGrafikKeuntungan();
         }
 
         function ubahStatusPembayaran(id, statusBaru) {
@@ -1345,6 +1685,8 @@
                 "Total Transaksi (Rp)": trx.total,
                 "Modal Barang (Rp)": ((trx.status || 'lunas') === 'lunas' && hitungLabaTransaksi(trx).ada) ? hitungLabaTransaksi(trx).modal : '-',
                 "Keuntungan (Rp)": ((trx.status || 'lunas') === 'lunas' && hitungLabaTransaksi(trx).ada) ? hitungLabaTransaksi(trx).untung : '-',
+                "Margin (%)": ((trx.status || 'lunas') === 'lunas' && hitungLabaTransaksi(trx).ada && trx.total > 0) ? Math.round((hitungLabaTransaksi(trx).untung / trx.total) * 1000) / 10 : '-',
+                "Sisa Stok per Item": trx.items.map(i => { const pr = cariProdukUntukItem(i); return `${i.nama}: ${pr ? pr.stok : '-'}`; }).join('; '),
                 "Status Pembayaran": (trx.status || 'lunas') === 'lunas' ? 'Lunas' : 'Belum Lunas'
             }));
 
@@ -1360,6 +1702,8 @@
                 { wch: 20 },
                 { wch: 18 },
                 { wch: 18 },
+                { wch: 12 },
+                { wch: 36 },
                 { wch: 16 }
             ];
 
@@ -2232,6 +2576,7 @@
                     : (typeof item.modal === 'number' && item.modal >= 0 ? item.modal : null);
                 itemsDetail.push({
                     nama: item.nama,
+                    idProduk: produk ? produk.id : null,
                     qty: item.qty,
                     harga: item.harga,
                     modal: modalItem,
@@ -2282,6 +2627,12 @@
             document.getElementById(`mob-${tab}`).className = "relative flex flex-col items-center text-emerald-400 text-[10px] font-medium";
             
             document.getElementById('page-title').innerText = `Mode ${tab.charAt(0).toUpperCase() + tab.slice(1)} (Offline)`;
+
+            // halaman Keuangan memakai lebar lebih besar karena tabel riwayat punya banyak kolom
+            const areaUtama = document.querySelector('main');
+            if (areaUtama) areaUtama.style.maxWidth = (tab === 'keuangan') ? '1320px' : '';
+
+            if (tab === 'keuangan') renderGrafikKeuntungan();
         }
 
         function cetakStruk() { window.print(); }
