@@ -1,7 +1,7 @@
 // Service Worker Syazani Kasir (PWA offline)
 // PENTING: naikkan nomor CACHE_NAME setiap kali ada pembaruan file (index.html, lib/*),
 // supaya HP/PC pengguna otomatis memuat versi terbaru.
-const CACHE_NAME = 'syazanikasir-v1.16-1';
+const CACHE_NAME = 'syazanikasir-v1.20-1';
 
 // Semua file aplikasi disimpan lokal, tidak ada yang diambil dari internet.
 const FILES_TO_CACHE = [

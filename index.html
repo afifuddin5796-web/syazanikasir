@@ -50,6 +50,13 @@
         .lp-sub-item { font-size:10px; color:#64748b; }
         .lp-nowrap { white-space:nowrap; }
         .lp-rentang { max-width:100%; }
+        .lp-nav { display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; margin-bottom:0.75rem; }
+        .lp-nav-btn { font-size:11px; font-weight:600; color:#cbd5e1; background:#1e293b; border:1px solid #334155; border-radius:0.5rem; padding:6px 10px; cursor:pointer; white-space:nowrap; }
+        .lp-nav-btn:hover:not(:disabled) { background:#334155; }
+        .lp-nav-btn:disabled { opacity:0.4; cursor:default; }
+        .lp-nav-label { font-size:12px; font-weight:700; color:#e2e8f0; padding:0 4px; white-space:nowrap; }
+        .lp-nav-tgl { display:flex; align-items:center; gap:0.35rem; font-size:11px; color:#94a3b8; margin-left:auto; }
+        .lp-nav-tgl input { background:#1e293b; border:1px solid #334155; color:#e2e8f0; border-radius:0.5rem; padding:4px 8px; font-size:11px; color-scheme:dark; }
         @media (max-width: 480px) {
             .lp-rentang button { padding:6px 8px; font-size:11px; }
             .lp-grafik-wrap { padding:0.75rem; }
@@ -74,18 +81,22 @@
     <!-- localForage (penyimpanan data lokal berkapasitas besar, pengganti localStorage) -->
     <script src="lib/localforage.min.js"></script>
     <style>
+        /* Cetak struk: saat tombol cetak ditekan, salinan struk ditaruh di #wadah-cetak-struk dan
+           SEMUA bagian aplikasi lain disembunyikan (display:none) supaya tidak ada halaman kosong
+           di printer thermal. Ukuran kertas (@page) diatur lewat <style id="css-halaman-cetak">. */
+        @page { margin: 0; }
         @media print {
-            body * { visibility: hidden; }
-            #struk-area, #struk-area * { visibility: visible; }
-            #struk-area {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 80mm;
-                color: black !important;
-                background: white !important;
-            }
+            html.mode-cetak-struk, html.mode-cetak-struk body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; overflow: visible !important; }
+            html.mode-cetak-struk body > *:not(#wadah-cetak-struk) { display: none !important; }
+            html.mode-cetak-struk #wadah-cetak-struk { display: block !important; position: static !important; left: auto !important; top: auto !important; }
+            html.mode-cetak-struk #wadah-cetak-struk, html.mode-cetak-struk #wadah-cetak-struk * { color: #000 !important; border-color: #000 !important; }
+            html.mode-cetak-struk #wadah-cetak-struk > div { max-width: none !important; margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; }
         }
+        /* Ukuran huruf struk (skala 0.85 / 1 / 1.2 lewat --fs-struk) */
+        .struk-skala { font-size: calc(11px * var(--fs-struk, 1)) !important; }
+        .struk-skala .text-xs { font-size: calc(12px * var(--fs-struk, 1)) !important; }
+        .struk-skala .text-\[10px\] { font-size: calc(10px * var(--fs-struk, 1)) !important; }
+        .struk-skala .text-\[9px\] { font-size: calc(9px * var(--fs-struk, 1)) !important; }
         #reader video, #reader-db video {
             border-radius: 0.5rem;
             object-fit: cover;
@@ -132,7 +143,7 @@
                 <h1 class="text-lg font-bold text-emerald-400 flex items-center gap-2">
                     🛒 Syazani Kasir
                 </h1>
-                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.17</span>
+                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.20</span>
             </div>
 
             <nav class="p-3 space-y-1">
@@ -299,7 +310,7 @@
                             <span id="struk-status-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded">Status</span>
                         </div>
 
-                        <div id="struk-area" class="bg-white text-slate-900 p-4 rounded-md font-mono text-[11px] space-y-2 shadow-inner border border-slate-300">
+                        <div id="struk-area" class="struk-skala bg-white text-slate-900 p-4 rounded-md font-mono text-[11px] space-y-2 shadow-inner border border-slate-300">
                             <div class="text-center border-b border-dashed border-slate-400 pb-2">
                                 <p id="struk-nama-toko" class="font-bold text-xs uppercase">TOKO SEMBAKO BAROKAH</p>
                                 <p id="struk-alamat-toko" class="text-[9px] text-slate-600">Jl. Raya No. 12 Pasuruan</p>
@@ -327,7 +338,7 @@
                                 </div>
                             </div>
 
-                            <p class="text-center text-[9px] text-slate-500 pt-2 border-t border-slate-200">
+                            <p id="struk-teks-penutup" class="text-center text-[9px] text-slate-500 pt-2 border-t border-slate-200">
                                 -- Terima Kasih --
                             </p>
                         </div>
@@ -462,6 +473,16 @@
                                 <button type="button" onclick="setRentangGrafik('tahunan')" id="grafik-rentang-tahunan" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-300 hover:bg-slate-700">Tahunan</button>
                             </div>
                         </div>
+                        <div class="lp-nav">
+                            <button type="button" id="grafik-btn-sebelumnya" class="lp-nav-btn" onclick="geserGrafik(-1)" title="Tampilkan periode sebelumnya">&#9664; Sebelumnya</button>
+                            <span id="grafik-label-rentang" class="lp-nav-label"></span>
+                            <button type="button" id="grafik-btn-berikutnya" class="lp-nav-btn" onclick="geserGrafik(1)" title="Tampilkan periode berikutnya">Berikutnya &#9654;</button>
+                            <div class="lp-nav-tgl">
+                                <label for="grafik-tanggal-akhir">Sampai tanggal</label>
+                                <input type="date" id="grafik-tanggal-akhir" onchange="setTanggalAkhirGrafik(this.value)">
+                                <button type="button" id="grafik-btn-terbaru" class="lp-nav-btn" onclick="resetTanggalGrafik()" title="Kembali ke periode terbaru">Terbaru</button>
+                            </div>
+                        </div>
                         <div id="grafik-ringkasan" class="lp-stat-row"></div>
                         <div id="grafik-keuntungan"></div>
                         <div id="grafik-detail" class="lp-detail"></div>
@@ -506,15 +527,16 @@
                             <button onclick="stopScannerDB()" class="bg-slate-700 text-slate-300 text-[11px] px-3 py-1.5 rounded transition">
                                 ⏹️ Stop Scanner
                             </button>
-                            <button type="button" onclick="jepretOCRDariScanner()" class="bg-sky-600 hover:bg-sky-500 text-white text-[11px] px-3 py-1.5 rounded font-semibold transition">
+                            <button type="button" data-khusus-pc onclick="jepretOCRDariScanner()" class="bg-sky-600 hover:bg-sky-500 text-white text-[11px] px-3 py-1.5 rounded font-semibold transition">
                                 🔢 Jepret & Baca Angka
                             </button>
-                            <label class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] px-3 py-1.5 rounded font-semibold transition cursor-pointer">
+                            <label data-khusus-pc class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] px-3 py-1.5 rounded font-semibold transition cursor-pointer">
                                 🖼️ Upload Foto Angka
                                 <input id="ocr-file-input" type="file" accept="image/*" class="hidden" onchange="prosesFileOCR(event)">
                             </label>
                         </div>
-                        <p class="text-[10px] text-slate-500 mt-2 text-center">💡 Kamera/webcam PC susah fokus dekat: jarak ±15-20cm, pencahayaan cukup, barcode rata (tidak melengkung). Kalau barcode tetap susah kebaca, buka kamera dulu lalu arahkan ke deretan <b>angka</b> di bawah barcode dan klik "Jepret & Baca Angka" (pakai kamera yang sama, tidak buka kamera baru). Kode juga bisa diketik langsung di kolom di bawah.</p>
+                        <p data-khusus-hp class="hidden text-[10px] text-slate-500 mt-2 text-center">💡 Tips scan: jarak kamera ±15-20 cm, cahaya cukup, barcode rata dan tidak terpotong. Kalau barcode tetap susah terbaca, ketik kodenya langsung di kolom di bawah.</p>
+                        <p data-khusus-pc class="text-[10px] text-slate-500 mt-2 text-center">💡 Kamera/webcam PC susah fokus dekat: jarak ±15-20cm, pencahayaan cukup, barcode rata (tidak melengkung). Kalau barcode tetap susah kebaca, buka kamera dulu lalu arahkan ke deretan <b>angka</b> di bawah barcode dan klik "Jepret & Baca Angka" (pakai kamera yang sama, tidak buka kamera baru). Kode juga bisa diketik langsung di kolom di bawah.</p>
                         <div id="ocr-hasil-wrap" class="hidden bg-slate-950 rounded p-2 text-center mt-2">
                             <p class="text-[10px] text-slate-500 mb-1">Hasil bacaan OCR (periksa dulu sebelum dipakai):</p>
                             <p id="ocr-hasil-teks" class="text-sm font-mono text-emerald-400 break-all"></p>
@@ -594,7 +616,7 @@
 
     <!-- MODAL PENGATURAN TOKO -->
     <div id="modal-pengaturan" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 max-w-sm w-full space-y-4 shadow-2xl" style="max-height:92vh;overflow-y:auto;">
             <div class="flex justify-between items-center border-b border-slate-700 pb-3">
                 <h3 class="text-sm font-bold text-emerald-400">⚙️ Pengaturan Toko & Kasir</h3>
                 <button onclick="tutupModalPengaturan()" class="text-slate-400 hover:text-slate-200">✕</button>
@@ -611,6 +633,35 @@
                 <div>
                     <label class="block text-slate-400 mb-1">Nama Kasir yang Bertugas:</label>
                     <input id="cfg-nama-kasir" type="text" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="border-t border-slate-700 pt-3 space-y-3">
+                    <h4 class="font-bold text-amber-300">🧾 Pengaturan Struk</h4>
+                    <div>
+                        <label class="block text-slate-400 mb-1">Ukuran kertas printer thermal:</label>
+                        <select id="cfg-lebar-struk" onchange="perbaruiKolomLebarKustom()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <option value="58">58 mm (printer kecil / portable)</option>
+                            <option value="72">72 mm (area cetak printer 80 mm)</option>
+                            <option value="80">80 mm (standar kasir)</option>
+                            <option value="kustom">Lainnya (isi sendiri)</option>
+                        </select>
+                    </div>
+                    <div id="wrap-lebar-kustom" class="hidden">
+                        <label class="block text-slate-400 mb-1">Lebar struk (mm), antara 40 dan 120:</label>
+                        <input id="cfg-lebar-kustom" type="number" min="40" max="120" step="any" placeholder="Contoh: 76" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">Ukuran huruf struk:</label>
+                        <select id="cfg-huruf-struk" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <option value="kecil">Kecil (muat lebih banyak)</option>
+                            <option value="normal">Normal</option>
+                            <option value="besar">Besar (lebih mudah dibaca)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">Teks penutup struk <span class="text-slate-500">(kosongkan kalau tidak perlu):</span></label>
+                        <input id="cfg-teks-struk" type="text" maxlength="60" placeholder="Terima Kasih" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <p class="text-[10px] text-slate-500">Kalau sisi kanan struk terpotong saat dicetak, pilih ukuran yang lebih kecil (misalnya 48 mm untuk kertas 58 mm, atau 72 mm untuk kertas 80 mm).</p>
                 </div>
                 <div class="pt-2 flex gap-2">
                     <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-lg transition">Simpan Perubahan</button>
@@ -633,6 +684,7 @@
                     <button type="button" onclick="bukaFolderAutoBackup()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-semibold py-1.5 rounded-lg transition">📂 Buka Folder Auto-Backup</button>
                     <p id="info-auto-backup" class="text-[10px] text-slate-500"></p>
                 </div>
+                <p id="info-versi-aplikasi" class="text-[10px] text-slate-600 text-center pt-1"></p>
             </div>
         </div>
     </div>
@@ -861,6 +913,7 @@
         const NAMA_BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         let rentangGrafik = 'harian';
         let batangTerpilih = -1; // -1 = periode terakhir
+        let tanggalAkhirGrafik = null; // null = periode terbaru (sampai hari ini)
         let dataGrafikSaatIni = [];
         let timerResizeGrafik = null;
 
@@ -897,8 +950,8 @@
 
         function pad2Grafik(n) { return n < 10 ? '0' + n : '' + n; }
 
-        function siapkanBucketGrafik(rentang) {
-            const sekarang = new Date();
+        function siapkanBucketGrafik(rentang, acuan) {
+            const sekarang = acuan ? new Date(acuan) : new Date();
             const buckets = [];
             if (rentang === 'harian') {
                 for (let i = 13; i >= 0; i--) {
@@ -942,6 +995,69 @@
             return { langkah: langkah, min: Math.floor(minV / langkah) * langkah, max: Math.ceil(maxV / langkah) * langkah };
         }
 
+        function isoTanggalLokal(d) {
+            return `${d.getFullYear()}-${pad2Grafik(d.getMonth() + 1)}-${pad2Grafik(d.getDate())}`;
+        }
+
+        function teksRentangGrafik(buckets) {
+            const a = buckets[0].mulai;
+            const z = new Date(buckets[buckets.length - 1].akhir.getTime() - 1);
+            if (rentangGrafik === 'tahunan') return `${a.getFullYear()} - ${z.getFullYear()}`;
+            if (rentangGrafik === 'bulanan') return `${NAMA_BULAN_PENDEK[a.getMonth()]} ${a.getFullYear()} - ${NAMA_BULAN_PENDEK[z.getMonth()]} ${z.getFullYear()}`;
+            return `${a.getDate()} ${NAMA_BULAN_PENDEK[a.getMonth()]} ${a.getFullYear()} - ${z.getDate()} ${NAMA_BULAN_PENDEK[z.getMonth()]} ${z.getFullYear()}`;
+        }
+
+        // apakah tanggal acuan sudah termasuk periode terbaru (sehingga tidak perlu disimpan)?
+        function termasukPeriodeTerbaru(d) {
+            const skrg = new Date();
+            if (rentangGrafik === 'harian') return awalHari(d) >= awalHari(skrg);
+            if (rentangGrafik === 'mingguan') return awalMinggu(d) >= awalMinggu(skrg);
+            if (rentangGrafik === 'bulanan') return d.getFullYear() * 12 + d.getMonth() >= skrg.getFullYear() * 12 + skrg.getMonth();
+            return d.getFullYear() >= skrg.getFullYear();
+        }
+
+        // geser satu "halaman" periode: 14 hari / 12 minggu / 12 bulan / 5 tahun
+        function geserGrafik(arah) {
+            const dasar = tanggalAkhirGrafik ? new Date(tanggalAkhirGrafik) : new Date();
+            let baru;
+            if (rentangGrafik === 'harian') baru = new Date(dasar.getFullYear(), dasar.getMonth(), dasar.getDate() + 14 * arah, 12);
+            else if (rentangGrafik === 'mingguan') baru = new Date(dasar.getFullYear(), dasar.getMonth(), dasar.getDate() + 84 * arah, 12);
+            else if (rentangGrafik === 'bulanan') baru = new Date(dasar.getFullYear(), dasar.getMonth() + 12 * arah, 1, 12);
+            else baru = new Date(dasar.getFullYear() + 5 * arah, dasar.getMonth(), 1, 12);
+            tanggalAkhirGrafik = termasukPeriodeTerbaru(baru) ? null : baru;
+            batangTerpilih = -1;
+            renderGrafikKeuntungan();
+        }
+
+        function setTanggalAkhirGrafik(nilai) {
+            if (!nilai) return;
+            const d = new Date(nilai + 'T12:00:00');
+            if (isNaN(d.getTime())) return;
+            tanggalAkhirGrafik = (awalHari(d) >= awalHari(new Date())) ? null : d;
+            batangTerpilih = -1;
+            renderGrafikKeuntungan();
+        }
+
+        function resetTanggalGrafik() {
+            tanggalAkhirGrafik = null;
+            batangTerpilih = -1;
+            renderGrafikKeuntungan();
+        }
+
+        function perbaruiKontrolGrafik(buckets) {
+            const elLabel = document.getElementById('grafik-label-rentang');
+            if (elLabel) elLabel.textContent = teksRentangGrafik(buckets);
+            const elTgl = document.getElementById('grafik-tanggal-akhir');
+            if (elTgl) {
+                elTgl.max = isoTanggalLokal(new Date());
+                elTgl.value = isoTanggalLokal(tanggalAkhirGrafik || new Date());
+            }
+            const btnBerikut = document.getElementById('grafik-btn-berikutnya');
+            const btnTerbaru = document.getElementById('grafik-btn-terbaru');
+            if (btnBerikut) btnBerikut.disabled = !tanggalAkhirGrafik;
+            if (btnTerbaru) btnTerbaru.disabled = !tanggalAkhirGrafik;
+        }
+
         function setRentangGrafik(r) {
             rentangGrafik = r;
             batangTerpilih = -1;
@@ -965,10 +1081,11 @@
             });
             const subjudul = { harian: '14 hari terakhir', mingguan: '12 minggu terakhir (Senin - Minggu)', bulanan: '12 bulan terakhir', tahunan: '5 tahun terakhir' };
             const satuan = { harian: 'hari', mingguan: 'minggu', bulanan: 'bulan', tahunan: 'tahun' };
-            document.getElementById('grafik-subjudul').textContent = subjudul[rentangGrafik];
 
             // kumpulkan transaksi lunas (yang data modalnya lengkap) ke tiap periode
-            const buckets = siapkanBucketGrafik(rentangGrafik);
+            const buckets = siapkanBucketGrafik(rentangGrafik, tanggalAkhirGrafik);
+            document.getElementById('grafik-subjudul').textContent = tanggalAkhirGrafik ? subjudul[rentangGrafik].replace(' terakhir', '') + ' sampai periode yang dipilih' : subjudul[rentangGrafik];
+            perbaruiKontrolGrafik(buckets);
             dataGrafikSaatIni = buckets;
             const awal = buckets[0].mulai;
             const akhirRentang = buckets[buckets.length - 1].akhir;
@@ -1018,8 +1135,8 @@
 
             // gambar grafik batang (SVG, tanpa library tambahan)
             const lebar = Math.max(300, Math.round(elGrafik.clientWidth || 640));
-            const tinggi = lebar < 480 ? 220 : 260;
-            const kiri = 48, kanan = 10, atas = 20, bawah = 30;
+            const tinggi = lebar < 480 ? 236 : 276;
+            const kiri = 60, kanan = 10, atas = 20, bawah = 46;
             const pw = lebar - kiri - kanan;
             const ph = tinggi - atas - bawah;
             const nilai = buckets.map(b => b.untung);
@@ -1058,11 +1175,14 @@
                     }
                 }
                 if ((n - 1 - i) % langkahLabel === 0 || i === terpilih) {
-                    svg += `<text x="${(xSlot + slot / 2).toFixed(1)}" y="${tinggi - 10}" text-anchor="middle" font-size="10" fill="${i === terpilih ? '#e2e8f0' : '#94a3b8'}"${i === terpilih ? ' font-weight="700"' : ''}>${b.label}</text>`;
+                    svg += `<text x="${(xSlot + slot / 2).toFixed(1)}" y="${tinggi - 28}" text-anchor="middle" font-size="10" fill="${i === terpilih ? '#e2e8f0' : '#94a3b8'}"${i === terpilih ? ' font-weight="700"' : ''}>${b.label}</text>`;
                 }
                 const tooltip = `${b.judul}\nUntung: ${formatRupiah(b.untung)}\nPenjualan: ${formatRupiah(b.omzet)}\nModal: ${formatRupiah(b.modal)}\n${b.jumlah} transaksi`;
                 svg += `<rect x="${xSlot.toFixed(1)}" y="${atas}" width="${slot.toFixed(1)}" height="${ph + bawah}" fill="transparent" style="cursor:pointer" onclick="pilihBatangGrafik(${i})"><title>${tooltip}</title></rect>`;
             });
+            const judulSumbuX = { harian: 'Tanggal (per hari)', mingguan: 'Minggu (mulai hari Senin)', bulanan: 'Bulan', tahunan: 'Tahun' };
+            svg += `<text transform="rotate(-90)" x="${(-(atas + ph / 2)).toFixed(1)}" y="11" text-anchor="middle" font-size="10" fill="#64748b">Keuntungan (Rp)</text>`;
+            svg += `<text x="${(kiri + pw / 2).toFixed(1)}" y="${tinggi - 6}" text-anchor="middle" font-size="10" fill="#64748b">${judulSumbuX[rentangGrafik]}</text>`;
             svg += '</svg>';
             elGrafik.innerHTML = svg;
 
@@ -1218,6 +1338,7 @@
             document.getElementById('display-nama-kasir').innerText = profilToko.kasir;
             document.getElementById('struk-nama-toko').innerText = profilToko.nama;
             document.getElementById('struk-alamat-toko').innerText = profilToko.alamat;
+            terapkanPengaturanStruk();
 
             const listEl = document.getElementById('keranjang-list');
             const strukItemsEl = document.getElementById('struk-items');
@@ -1293,12 +1414,21 @@
             document.getElementById('cfg-nama-toko').value = profilToko.nama;
             document.getElementById('cfg-alamat-toko').value = profilToko.alamat;
             document.getElementById('cfg-nama-kasir').value = profilToko.kasir;
+            const ps = pengaturanStruk();
+            const presetLebar = [58, 72, 80].includes(ps.lebar);
+            document.getElementById('cfg-lebar-struk').value = presetLebar ? String(ps.lebar) : 'kustom';
+            document.getElementById('cfg-lebar-kustom').value = presetLebar ? '' : ps.lebar;
+            document.getElementById('cfg-huruf-struk').value = ps.huruf;
+            document.getElementById('cfg-teks-struk').value = ps.teks;
+            perbaruiKolomLebarKustom();
+            const elVersi = document.getElementById('info-versi-aplikasi');
+            if (elVersi) elVersi.textContent = 'Syazani Kasir v' + VERSI_APLIKASI + (ocrTersedia() ? ' (versi PC)' : '');
             tampilkanInfoBackup();
             document.getElementById('modal-pengaturan').classList.remove('hidden');
         }
 
         // ===== BACKUP & RESTORE DATA =====
-        const VERSI_APLIKASI = '1.17';
+        const VERSI_APLIKASI = '1.20';
 
         function tampilkanInfoBackup() {
             const el = document.getElementById('info-terakhir-backup');
@@ -1442,9 +1572,21 @@
 
         function simpanPengaturanToko(e) {
             e.preventDefault();
+
+            // validasi pengaturan struk dulu supaya tidak ada data yang tersimpan setengah-setengah
+            const pilihanLebar = document.getElementById('cfg-lebar-struk').value;
+            const lebarBaru = pilihanLebar === 'kustom' ? parseFloat(document.getElementById('cfg-lebar-kustom').value) : Number(pilihanLebar);
+            if (isNaN(lebarBaru) || lebarBaru < 40 || lebarBaru > 120) {
+                alert('Lebar struk harus antara 40 dan 120 mm.');
+                return;
+            }
+
             profilToko.nama = document.getElementById('cfg-nama-toko').value;
             profilToko.alamat = document.getElementById('cfg-alamat-toko').value;
             profilToko.kasir = document.getElementById('cfg-nama-kasir').value;
+            profilToko.lebarStruk = Math.round(lebarBaru * 10) / 10;
+            profilToko.hurufStruk = document.getElementById('cfg-huruf-struk').value;
+            profilToko.teksStruk = document.getElementById('cfg-teks-struk').value.trim();
             
             updateUI();
             tutupModalPengaturan();
@@ -2146,11 +2288,26 @@
             if (el) el.value = 1;
         }
 
+        // Mencari produk dari kode hasil scan. Cocok persis dulu; kalau tidak ketemu, coba cocokkan
+        // dengan mengabaikan spasi dan nol di depan, karena UPC-A (12 digit) dan EAN-13 yang diawali 0
+        // adalah kode yang sama dan pembaca barcode kadang mengeluarkan salah satunya.
+        function cariProdukByKode(kode) {
+            const bersih = (k) => String(k === undefined || k === null ? '' : k).trim();
+            const kodeBersih = bersih(kode);
+            const persis = masterDatabase.find(p => p.id === kode) || masterDatabase.find(p => bersih(p.id) === kodeBersih);
+            if (persis) return persis;
+            if (!/^\d+$/.test(kodeBersih)) return null;
+            const tanpaNol = kodeBersih.replace(/^0+/, '');
+            if (!tanpaNol) return null;
+            const cocok = masterDatabase.filter(p => /^\d+$/.test(bersih(p.id)) && bersih(p.id).replace(/^0+/, '') === tanpaNol);
+            return cocok.length === 1 ? cocok[0] : null;
+        }
+
         function cariAtauTambahKeKasir(kode, qty) {
             const dariKolom = (qty === undefined);
             const jumlah = dariKolom ? ambilQtyTambah() : qty;
 
-            const produk = masterDatabase.find(p => p.id === kode);
+            const produk = cariProdukByKode(kode);
             if (!produk) {
                 alert(`Kode "${kode}" tidak ditemukan!`);
                 return;
@@ -2635,7 +2792,90 @@
             if (tab === 'keuangan') renderGrafikKeuntungan();
         }
 
-        function cetakStruk() { window.print(); }
+        // ===== PENGATURAN & CETAK STRUK =====
+        const PX_PER_MM = 3.7795275591;
+
+        function pengaturanStruk() {
+            let lebar = Number(profilToko.lebarStruk);
+            if (!(lebar >= 40 && lebar <= 120)) lebar = 80;
+            const huruf = ['kecil', 'normal', 'besar'].includes(profilToko.hurufStruk) ? profilToko.hurufStruk : 'normal';
+            const teks = (profilToko.teksStruk === undefined || profilToko.teksStruk === null) ? 'Terima Kasih' : String(profilToko.teksStruk);
+            return { lebar: lebar, huruf: huruf, teks: teks };
+        }
+
+        function perbaruiKolomLebarKustom() {
+            const kustom = document.getElementById('cfg-lebar-struk').value === 'kustom';
+            document.getElementById('wrap-lebar-kustom').classList.toggle('hidden', !kustom);
+        }
+
+        // Menyesuaikan tampilan preview struk dengan pengaturan (lebar kertas, ukuran huruf, teks penutup).
+        function terapkanPengaturanStruk() {
+            const area = document.getElementById('struk-area');
+            if (!area) return;
+            const ps = pengaturanStruk();
+            const skala = { kecil: 0.85, normal: 1, besar: 1.2 }[ps.huruf];
+            area.style.width = ps.lebar + 'mm';
+            area.style.maxWidth = '100%';
+            area.style.marginLeft = 'auto';
+            area.style.marginRight = 'auto';
+            area.style.setProperty('--fs-struk', String(skala));
+            const penutup = document.getElementById('struk-teks-penutup');
+            if (penutup) {
+                penutup.textContent = ps.teks ? `-- ${ps.teks} --` : '';
+                penutup.style.display = ps.teks ? '' : 'none';
+            }
+        }
+
+        function aturHalamanCetak(lebarMm, tinggiMm) {
+            let st = document.getElementById('css-halaman-cetak');
+            if (!st) {
+                st = document.createElement('style');
+                st.id = 'css-halaman-cetak';
+                document.head.appendChild(st);
+            }
+            st.textContent = tinggiMm
+                ? `@page { size: ${lebarMm}mm ${tinggiMm}mm; margin: 0; }`
+                : '@page { margin: 0; }';
+        }
+
+        function hapusWadahCetak() {
+            const w = document.getElementById('wadah-cetak-struk');
+            if (w) w.remove();
+            document.documentElement.classList.remove('mode-cetak-struk');
+            aturHalamanCetak(0, 0);
+        }
+
+        function cetakStruk() {
+            const area = document.getElementById('struk-area');
+            if (!area) return;
+            const ps = pengaturanStruk();
+            hapusWadahCetak();
+
+            // salinan struk di luar layar: dipakai untuk mengukur tinggi dan sebagai satu-satunya isi halaman cetak
+            const wadah = document.createElement('div');
+            wadah.id = 'wadah-cetak-struk';
+            wadah.style.cssText = 'position:fixed;left:-10000px;top:0;';
+            const klon = area.cloneNode(true);
+            klon.removeAttribute('id');
+            klon.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+            klon.style.width = ps.lebar + 'mm';
+            klon.style.maxWidth = 'none';
+            klon.style.margin = '0';
+            wadah.appendChild(klon);
+            document.body.appendChild(wadah);
+
+            // tinggi halaman = tinggi struk, jadi printer tidak mengeluarkan halaman kosong
+            const tinggiMm = Math.min(2000, Math.max(30, Math.ceil(klon.getBoundingClientRect().height / PX_PER_MM) + 6));
+            aturHalamanCetak(ps.lebar, tinggiMm);
+            document.documentElement.classList.add('mode-cetak-struk');
+
+            const selesai = () => {
+                window.removeEventListener('afterprint', selesai);
+                hapusWadahCetak();
+            };
+            window.addEventListener('afterprint', selesai);
+            setTimeout(() => window.print(), 80);
+        }
 
         function simpanGambar() {
             const strukNode = document.getElementById('struk-area');
@@ -2660,6 +2900,12 @@
             pesan += `*TOTAL: ${formatRupiah(total)}*\nKasir: ${profilToko.kasir}\nTerima kasih!`;
 
             window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank');
+        }
+
+        // Fitur yang hanya ada di versi PC (OCR) disembunyikan di HP/web supaya tidak membingungkan
+        if (!ocrTersedia()) {
+            document.querySelectorAll('[data-khusus-pc]').forEach(el => { el.style.display = 'none'; });
+            document.querySelectorAll('[data-khusus-hp]').forEach(el => { el.classList.remove('hidden'); });
         }
 
         muatData().then(() => {
