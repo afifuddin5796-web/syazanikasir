@@ -49,6 +49,11 @@
         .lp-item { max-width:210px; overflow:hidden; text-overflow:ellipsis; color:#cbd5e1; }
         .lp-sub-item { font-size:10px; color:#64748b; }
         .lp-nowrap { white-space:nowrap; }
+        .lp-btn-struk { background:rgba(14,165,233,0.2); color:#7dd3fc; border:1px solid rgba(14,165,233,0.4); cursor:pointer; }
+        .lp-btn-struk:hover { background:#0ea5e9; color:#fff; }
+        .lp-status-scan { font-size:11px; color:#94a3b8; margin-top:0.5rem; min-height:1rem; }
+        .lp-status-ok { color:#6ee7b7; }
+        .lp-status-gagal { color:#fda4af; }
         .lp-rentang { max-width:100%; }
         .lp-nav { display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; margin-bottom:0.75rem; }
         .lp-nav-btn { font-size:11px; font-weight:600; color:#cbd5e1; background:#1e293b; border:1px solid #334155; border-radius:0.5rem; padding:6px 10px; cursor:pointer; white-space:nowrap; }
@@ -143,7 +148,7 @@
                 <h1 class="text-lg font-bold text-emerald-400 flex items-center gap-2">
                     🛒 Syazani Kasir
                 </h1>
-                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.20</span>
+                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">v1.22</span>
             </div>
 
             <nav class="p-3 space-y-1">
@@ -235,6 +240,7 @@
                                     ⏹️ Stop
                                 </button>
                             </div>
+                            <p id="status-scan" class="lp-status-scan" role="status" aria-live="polite"></p>
                         </div>
 
                         <div class="relative flex py-1 items-center">
@@ -356,6 +362,9 @@
                                     📲 Kirim WA
                                 </button>
                             </div>
+                            <button onclick="bukaStrukTerakhir()" title="Pembeli lupa minta struk? Buka struk transaksi terakhir" class="w-full bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs py-2 rounded-lg font-medium border border-slate-600 flex justify-center items-center gap-1">
+                                🧾 Cetak Ulang Struk Terakhir
+                            </button>
                         </div>
                     </section>
                 </div>
@@ -635,6 +644,17 @@
                     <input id="cfg-nama-kasir" type="text" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
                 </div>
                 <div class="border-t border-slate-700 pt-3 space-y-3">
+                    <h4 class="font-bold text-sky-300">📷 Scanner Kamera</h4>
+                    <div>
+                        <label class="block text-slate-400 mb-1">Pembaca barcode:</label>
+                        <select id="cfg-mode-scan" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <option value="standar">Standar (bawaan aplikasi)</option>
+                            <option value="bawaan">Pembaca bawaan HP (jika didukung)</option>
+                        </select>
+                        <p class="text-[10px] text-slate-500 mt-1">Kalau scan sering salah baca atau lambat di HP Android, coba "Pembaca bawaan HP". Kalau HP tidak mendukung, aplikasi otomatis memakai pembaca standar.</p>
+                    </div>
+                </div>
+                <div class="border-t border-slate-700 pt-3 space-y-3">
                     <h4 class="font-bold text-amber-300">🧾 Pengaturan Struk</h4>
                     <div>
                         <label class="block text-slate-400 mb-1">Ukuran kertas printer thermal:</label>
@@ -711,6 +731,31 @@
                     <button type="button" onclick="tutupModalPesananBelumLunas()" class="bg-slate-700 text-slate-300 py-2 px-3 rounded-lg">Batal</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL STRUK ULANG: lihat dan cetak ulang struk transaksi yang sudah selesai -->
+    <div id="modal-struk-ulang" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 max-w-sm w-full space-y-3 shadow-2xl" style="max-height:94vh;overflow-y:auto;">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="text-sm font-bold text-emerald-400">🧾 Struk <span id="struk-ulang-id" class="font-mono"></span></h3>
+                <button onclick="tutupStrukUlang()" class="text-slate-400 hover:text-white text-lg leading-none" title="Tutup">✕</button>
+            </div>
+            <div id="struk-ulang-area" class="struk-skala bg-white text-slate-900 p-4 rounded-md font-mono text-[11px] space-y-2 shadow-inner border border-slate-300"></div>
+            <div class="space-y-2 pt-1">
+                <button onclick="cetakStrukUlang()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2 shadow-md transition">
+                    🖨️ Cetak Struk (Printer Thermal)
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="simpanGambarStrukUlang()" class="bg-slate-700/60 hover:bg-slate-600 text-slate-200 text-xs py-2 rounded-lg font-medium border border-slate-600 flex justify-center items-center gap-1">
+                        💾 Simpan Gambar
+                    </button>
+                    <button onclick="kirimWAStrukUlang()" class="bg-slate-700/60 hover:bg-slate-600 text-slate-200 text-xs py-2 rounded-lg font-medium border border-slate-600 flex justify-center items-center gap-1">
+                        📲 Kirim WA
+                    </button>
+                </div>
+                <button onclick="tutupStrukUlang()" class="w-full bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs py-2 rounded-lg font-semibold border border-slate-600 transition">Tutup</button>
+            </div>
         </div>
     </div>
 
@@ -1420,6 +1465,7 @@
             document.getElementById('cfg-lebar-kustom').value = presetLebar ? '' : ps.lebar;
             document.getElementById('cfg-huruf-struk').value = ps.huruf;
             document.getElementById('cfg-teks-struk').value = ps.teks;
+            document.getElementById('cfg-mode-scan').value = profilToko.modeScan === 'bawaan' ? 'bawaan' : 'standar';
             perbaruiKolomLebarKustom();
             const elVersi = document.getElementById('info-versi-aplikasi');
             if (elVersi) elVersi.textContent = 'Syazani Kasir v' + VERSI_APLIKASI + (ocrTersedia() ? ' (versi PC)' : '');
@@ -1428,7 +1474,7 @@
         }
 
         // ===== BACKUP & RESTORE DATA =====
-        const VERSI_APLIKASI = '1.20';
+        const VERSI_APLIKASI = '1.22';
 
         function tampilkanInfoBackup() {
             const el = document.getElementById('info-terakhir-backup');
@@ -1587,6 +1633,7 @@
             profilToko.lebarStruk = Math.round(lebarBaru * 10) / 10;
             profilToko.hurufStruk = document.getElementById('cfg-huruf-struk').value;
             profilToko.teksStruk = document.getElementById('cfg-teks-struk').value.trim();
+            profilToko.modeScan = document.getElementById('cfg-mode-scan').value === 'bawaan' ? 'bawaan' : 'standar';
             
             updateUI();
             tutupModalPengaturan();
@@ -1707,6 +1754,7 @@
                             <td class="p-3 text-center lp-nowrap">${badgeStatus}</td>
                             <td class="p-3 text-center">
                                 <div class="flex items-center justify-center gap-1 flex-wrap">
+                                    <button onclick="bukaStrukUlang('${trx.id}')" title="Lihat / cetak ulang struk transaksi ini" class="text-xs px-2 py-1 rounded transition lp-btn-struk">🧾 Struk</button>
                                     ${tombolToggleStatus}
                                     <button onclick="bukaModalEditKeuangan('${trx.id}')" class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-1 rounded hover:bg-amber-500 hover:text-white transition">✏️ Edit</button>
                                     <button onclick="hapusRiwayatKeuangan('${trx.id}')" class="text-xs bg-rose-500/20 text-rose-400 border border-rose-500/30 px-2 py-1 rounded hover:bg-rose-500 hover:text-white transition">🗑️ Hapus</button>
@@ -2098,23 +2146,15 @@
                     html5QrCodeKasir = new Html5Qrcode("reader");
                 }
                 
-                const config = {
-                    fps: 10,
-                    qrbox: { width: 250, height: 120 },
-                    formatsToSupport: formatBarcodeUmum()
-                };
+                const config = konfigScanner();
 
                 // Gunakan facingMode standar agar universal untuk semua HP
-                await html5QrCodeKasir.start(
-                    { facingMode: "environment" },
-                    config,
-                    (decodedText) => {
-                        mainkanBeepScan();
-                        cariAtauTambahKeKasir(decodedText);
-                        stopScanner();
-                    },
-                    (errorMessage) => {}
-                );
+                await jalankanScanner(html5QrCodeKasir, config, (decodedText) => {
+                    mainkanBeepScan();
+                    const hasil = cariAtauTambahKeKasir(decodedText);
+                    laporkanHasilScan(decodedText, hasil);
+                    stopScanner();
+                });
             } catch (err) {
                 alert(pesanErrorKamera(err));
             }
@@ -2141,27 +2181,18 @@
                     html5QrCodeDB = new Html5Qrcode("reader-db");
                 }
 
-                const config = {
-                    fps: 10,
-                    qrbox: { width: 250, height: 120 },
-                    formatsToSupport: formatBarcodeUmum()
-                };
+                const config = konfigScanner();
 
-                await html5QrCodeDB.start(
-                    { facingMode: "environment" },
-                    config,
-                    (decodedText) => {
-                        mainkanBeepScan();
-                        document.getElementById('db-barcode').value = decodedText;
-                        stopScannerDB();
-                        // Ganti alert() (bisa nyangkut & mengunci semua input di jendela) dengan
-                        // notifikasi ringan + langsung pindah fokus ke kolom Nama biar bisa lanjut ketik.
-                        tampilkanNotifSingkat('✅ Kode Barcode Terbaca: ' + decodedText);
-                        const namaInput = document.getElementById('db-nama');
-                        if (namaInput) namaInput.focus();
-                    },
-                    (errorMessage) => {}
-                );
+                await jalankanScanner(html5QrCodeDB, config, (decodedText) => {
+                    mainkanBeepScan();
+                    document.getElementById('db-barcode').value = decodedText;
+                    stopScannerDB();
+                    // Ganti alert() (bisa nyangkut & mengunci semua input di jendela) dengan
+                    // notifikasi ringan + langsung pindah fokus ke kolom Nama biar bisa lanjut ketik.
+                    tampilkanNotifSingkat('✅ Kode Barcode Terbaca: ' + decodedText);
+                    const namaInput = document.getElementById('db-nama');
+                    if (namaInput) namaInput.focus();
+                });
             } catch (err) {
                 alert(pesanErrorKamera(err));
             }
@@ -2310,7 +2341,7 @@
             const produk = cariProdukByKode(kode);
             if (!produk) {
                 alert(`Kode "${kode}" tidak ditemukan!`);
-                return;
+                return { ok: false, alasan: 'tidak-ditemukan' };
             }
 
             const qtyDiKeranjang = keranjang
@@ -2319,11 +2350,11 @@
 
             if (produk.stok <= 0) {
                 alert(`Stok "${produk.nama}" habis, tidak bisa ditambahkan ke keranjang!`);
-                return;
+                return { ok: false, alasan: 'stok-habis', produk: produk };
             }
             if (qtyDiKeranjang + jumlah > produk.stok) {
                 alert(`Stok "${produk.nama}" tidak mencukupi! Sisa stok: ${produk.stok}, sudah ${qtyDiKeranjang} di keranjang, mau menambah ${jumlah}.`);
-                return;
+                return { ok: false, alasan: 'stok-kurang', produk: produk };
             }
 
             // Produk yang sama digabung jadi satu baris (jumlah bertambah), bukan baris baru
@@ -2343,6 +2374,58 @@
             }
             if (dariKolom) resetQtyTambah();
             updateUI();
+            const barisAkhir = keranjang.find(item => item.id === produk.id);
+            return { ok: true, produk: produk, jumlah: jumlah, qtyKeranjang: barisAkhir ? barisAkhir.qty : jumlah };
+        }
+
+        // Umpan balik setelah scan: di HP daftar keranjang ada di bawah layar, jadi tanpa ini
+        // pengguna tidak melihat apa pun selain bunyi beep.
+        function laporkanHasilScan(kode, hasil) {
+            const el = document.getElementById('status-scan');
+            let teks, kelas, notif = null;
+            if (hasil && hasil.ok) {
+                teks = `✅ ${hasil.produk.nama} masuk keranjang (jumlah di keranjang: ${hasil.qtyKeranjang})`;
+                kelas = 'lp-status-scan lp-status-ok';
+                notif = `✅ ${hasil.produk.nama} masuk keranjang`;
+            } else if (hasil && hasil.produk) {
+                teks = `⚠️ ${hasil.produk.nama} tidak ditambahkan (${hasil.alasan === 'stok-habis' ? 'stok habis' : 'stok tidak cukup'})`;
+                kelas = 'lp-status-scan lp-status-gagal';
+            } else {
+                teks = `❌ Kode terbaca: ${kode} - tidak ada di database. Periksa kode produknya atau tambahkan produk di menu Database.`;
+                kelas = 'lp-status-scan lp-status-gagal';
+            }
+            if (el) { el.textContent = teks; el.className = kelas; }
+            if (notif) tampilkanNotifSingkat(notif);
+        }
+
+        // Pengaturan pembaca barcode kamera. Mode "bawaan" memakai BarcodeDetector milik browser/HP
+        // (Chrome Android) kalau tersedia; kalau tidak didukung, html5-qrcode otomatis memakai pembaca standar.
+        function konfigScanner(paksaStandar) {
+            const cfg = {
+                fps: 10,
+                qrbox: { width: 250, height: 120 },
+                formatsToSupport: formatBarcodeUmum()
+            };
+            if (!paksaStandar && profilToko.modeScan === 'bawaan') {
+                cfg.experimentalFeatures = { useBarCodeDetectorIfSupported: true };
+            }
+            return cfg;
+        }
+
+        // Memulai kamera. Kalau mode "bawaan" gagal karena pembaca bawaan HP bermasalah (bukan karena izin
+        // kamera), otomatis diulang dengan pembaca standar supaya scanner tetap bisa dipakai.
+        async function jalankanScanner(instansi, config, saatTerbaca) {
+            try {
+                await instansi.start({ facingMode: "environment" }, config, saatTerbaca, () => {});
+            } catch (err) {
+                const nama = String((err && (err.name || err.message)) || err);
+                const masalahKamera = /Permission|NotAllowed|NotFound|NotReadable|TrackStart|DevicesNotFound/i.test(nama);
+                if (config.experimentalFeatures && !masalahKamera) {
+                    await instansi.start({ facingMode: "environment" }, konfigScanner(true), saatTerbaca, () => {});
+                } else {
+                    throw err;
+                }
+            }
         }
 
         function kompresGambar(file, maxDimensi = 400, kualitas = 0.6) {
@@ -2792,6 +2875,114 @@
             if (tab === 'keuangan') renderGrafikKeuntungan();
         }
 
+        // ===== STRUK ULANG (transaksi yang sudah selesai) =====
+        let strukUlangId = null;
+
+        function cariTransaksi(id) {
+            return riwayatTransaksi.find(t => t.id === id) || null;
+        }
+
+        // Isi struk dari data transaksi yang tersimpan (bukan dari keranjang saat ini).
+        function buatStrukHtml(trx) {
+            const ps = pengaturanStruk();
+            const status = trx.status || 'lunas';
+            const items = Array.isArray(trx.items) ? trx.items : [];
+            let jumlahItem = 0;
+            let baris = '';
+            items.forEach(it => {
+                const sub = Number(it.harga) * Number(it.qty);
+                jumlahItem += sub;
+                baris += `<div class="flex justify-between"><span>${lpEsc(it.qty)}x ${lpEsc(it.nama)}</span><span>${sub.toLocaleString('id-ID')}</span></div>` +
+                         `<div class="text-[9px] text-gray-500 pl-3">@ ${Number(it.harga).toLocaleString('id-ID')}${it.tipeHarga === 'grosir' ? ' (grosir)' : ''}</div>`;
+            });
+            if (!baris) baris = '<p class="text-[10px] text-slate-400 text-center py-2">- Tidak ada rincian barang -</p>';
+
+            // total yang pernah diubah manual (misalnya diskon) ditampilkan sebagai penyesuaian
+            const selisih = Number(trx.total) - jumlahItem;
+            const penyesuaian = (items.length > 0 && Math.abs(selisih) >= 1)
+                ? `<div class="flex justify-between text-[10px]"><span>Penyesuaian:</span><span>${selisih < 0 ? '-' : '+'}${Math.abs(selisih).toLocaleString('id-ID')}</span></div>` : '';
+
+            const pemesan = trx.namaPembeli
+                ? `<div class="text-[10px] font-semibold text-center pt-1">${lpEsc(trx.catatan ? `Pemesan: ${trx.namaPembeli} (${trx.catatan})` : `Pemesan: ${trx.namaPembeli}`)}</div>` : '';
+            const statusHtml = status === 'belum'
+                ? '<div class="text-[10px] font-bold text-center py-1 border-t border-b border-dashed border-slate-400 text-rose-600">*** BELUM LUNAS - TITIP PESANAN ***</div>'
+                : '<div class="text-[10px] font-bold text-center py-1 border-t border-b border-dashed border-slate-400 text-emerald-600">*** LUNAS ***</div>';
+            const adaBayar = status !== 'belum' && typeof trx.bayar === 'number' && !isNaN(trx.bayar);
+            const bayarHtml = adaBayar
+                ? `<div class="space-y-1 text-[10px]"><div class="flex justify-between"><span>Bayar:</span><span>${formatRupiah(trx.bayar)}</span></div><div class="flex justify-between"><span>Kembali:</span><span>${formatRupiah(typeof trx.kembalian === 'number' ? trx.kembalian : Math.max(0, trx.bayar - trx.total))}</span></div></div>` : '';
+            const penutup = ps.teks ? `<p class="text-center text-[9px] text-slate-500 pt-2 border-t border-slate-200">-- ${lpEsc(ps.teks)} --</p>` : '';
+
+            return `<div class="text-center border-b border-dashed border-slate-400 pb-2">` +
+                   `<p class="font-bold text-xs uppercase">${lpEsc(profilToko.nama)}</p>` +
+                   `<p class="text-[9px] text-slate-600">${lpEsc(profilToko.alamat)}</p>` +
+                   `<p class="text-[9px] text-slate-500 mt-1">${formatWaktuLengkap(new Date(trx.waktu))}</p>` +
+                   `<p class="text-[9px] text-slate-500">No: ${lpEsc(trx.id)}</p></div>` +
+                   `<div class="space-y-1">${baris}</div>` +
+                   penyesuaian +
+                   `<div class="border-t border-dashed border-slate-400 pt-1 flex justify-between font-bold text-xs"><span>TOTAL:</span><span>${formatRupiah(trx.total)}</span></div>` +
+                   pemesan + statusHtml + bayarHtml + penutup +
+                   `<p class="text-center text-[9px] font-bold text-slate-600 border-t border-dashed border-slate-400 pt-1">*** SALINAN STRUK ***</p>`;
+        }
+
+        function bukaStrukUlang(id) {
+            const trx = cariTransaksi(id);
+            if (!trx) { alert('Transaksi tidak ditemukan.'); return; }
+            strukUlangId = trx.id;
+            document.getElementById('struk-ulang-id').textContent = trx.id;
+            document.getElementById('struk-ulang-area').innerHTML = buatStrukHtml(trx);
+            terapkanPengaturanStruk();
+            document.getElementById('modal-struk-ulang').classList.remove('hidden');
+        }
+
+        function tutupStrukUlang() {
+            document.getElementById('modal-struk-ulang').classList.add('hidden');
+            strukUlangId = null;
+        }
+
+        // Pembeli lupa minta struk: buka transaksi paling baru (berdasarkan waktu).
+        function bukaStrukTerakhir() {
+            if (riwayatTransaksi.length === 0) { alert('Belum ada transaksi yang bisa dicetak ulang.'); return; }
+            let terbaru = riwayatTransaksi[0];
+            riwayatTransaksi.forEach(t => { if (new Date(t.waktu) > new Date(terbaru.waktu)) terbaru = t; });
+            bukaStrukUlang(terbaru.id);
+        }
+
+        function cetakStrukUlang() {
+            if (!strukUlangId) return;
+            cetakStruk(document.getElementById('struk-ulang-area'));
+        }
+
+        function simpanGambarStrukUlang() {
+            if (!strukUlangId) return;
+            const node = document.getElementById('struk-ulang-area');
+            const nama = `Struk-${strukUlangId}.png`;
+            html2canvas(node).then(canvas => {
+                const link = document.createElement('a');
+                link.download = nama;
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        }
+
+        function kirimWAStrukUlang() {
+            const trx = cariTransaksi(strukUlangId);
+            if (!trx) return;
+            const status = trx.status || 'lunas';
+            const ps = pengaturanStruk();
+            let pesan = `*${String(profilToko.nama).toUpperCase()}*\n${profilToko.alamat}\n${formatWaktuLengkap(new Date(trx.waktu))}\nNo: ${trx.id}\n-----------------------------------\n`;
+            (trx.items || []).forEach(it => {
+                pesan += `${it.qty}x ${it.nama} @${formatRupiah(it.harga)} = ${formatRupiah(it.harga * it.qty)}\n`;
+            });
+            pesan += '-----------------------------------\n';
+            pesan += `*TOTAL: ${formatRupiah(trx.total)}*\n`;
+            if (status !== 'belum' && typeof trx.bayar === 'number') {
+                pesan += `Bayar: ${formatRupiah(trx.bayar)}\nKembali: ${formatRupiah(typeof trx.kembalian === 'number' ? trx.kembalian : Math.max(0, trx.bayar - trx.total))}\n`;
+            }
+            pesan += status === 'belum' ? 'Status: BELUM LUNAS\n' : 'Status: LUNAS\n';
+            pesan += `Kasir: ${profilToko.kasir}\n${ps.teks || 'Terima kasih!'}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank');
+        }
+
         // ===== PENGATURAN & CETAK STRUK =====
         const PX_PER_MM = 3.7795275591;
 
@@ -2814,11 +3005,14 @@
             if (!area) return;
             const ps = pengaturanStruk();
             const skala = { kecil: 0.85, normal: 1, besar: 1.2 }[ps.huruf];
-            area.style.width = ps.lebar + 'mm';
-            area.style.maxWidth = '100%';
-            area.style.marginLeft = 'auto';
-            area.style.marginRight = 'auto';
-            area.style.setProperty('--fs-struk', String(skala));
+            [area, document.getElementById('struk-ulang-area')].forEach(el => {
+                if (!el) return;
+                el.style.width = ps.lebar + 'mm';
+                el.style.maxWidth = '100%';
+                el.style.marginLeft = 'auto';
+                el.style.marginRight = 'auto';
+                el.style.setProperty('--fs-struk', String(skala));
+            });
             const penutup = document.getElementById('struk-teks-penutup');
             if (penutup) {
                 penutup.textContent = ps.teks ? `-- ${ps.teks} --` : '';
@@ -2845,8 +3039,8 @@
             aturHalamanCetak(0, 0);
         }
 
-        function cetakStruk() {
-            const area = document.getElementById('struk-area');
+        function cetakStruk(sumber) {
+            const area = (sumber && sumber.nodeType === 1) ? sumber : document.getElementById('struk-area');
             if (!area) return;
             const ps = pengaturanStruk();
             hapusWadahCetak();
